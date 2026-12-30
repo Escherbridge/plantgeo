@@ -160,16 +160,10 @@ describe("site footer", () => {
     expect(screen.getByRole("link", { name: "Privacy" }).getAttribute("aria-current")).toBe("page");
   });
 
-  it("lists sister sites under An Escherbridge project, as follow links", () => {
+  it("omits the moving sister-site ticker from the footer", () => {
     render(<SiteFooter pathname="/about" />);
-    expect(screen.getByText("An Escherbridge project")).toBeTruthy();
-    for (const site of SISTER_SITES) {
-      const link = screen.getByRole("link", { name: site.label });
-      expect(link.getAttribute("href")).toBe(site.href);
-      expect(link.getAttribute("rel") ?? "").not.toMatch(/nofollow/);
-      expect(site.href).not.toContain("plantgeo.aevani.com");
-    }
-    expect(screen.queryByRole("link", { name: /^PlantGeo/ })).toBeNull();
+    expect(screen.queryByText("An Escherbridge project")).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Sister sites" })).toBeNull();
   });
 
   it("mounts on a navigable route and stays off a frameless route", () => {

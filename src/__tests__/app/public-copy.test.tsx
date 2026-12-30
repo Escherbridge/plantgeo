@@ -50,11 +50,9 @@ describe("crawlable home", () => {
     expect(document.body.textContent ?? "").not.toMatch(/\d+%/);
   });
 
-  it("keeps that block in the home document and sets the document metadata", () => {
+  it("omits the crawlable cover block from the home document while keeping document metadata", () => {
     render(<HomePage />);
-    expect(document.getElementById("crawlable-home")?.textContent).toMatch(
-      /Read sun, slope, and water before you stake a single bed/
-    );
+    expect(document.getElementById("crawlable-home")).toBeNull();
     expect(homeMetadata.title).toBe(
       "PlantGeo — Read sun, slope, drainage, and soils on your land"
     );
