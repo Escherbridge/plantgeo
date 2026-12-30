@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown, HelpCircle } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
@@ -11,30 +12,40 @@ import {
 } from "@/components/ui/editorial";
 import { guestPlanEditPath } from "@/lib/plans/guest-plan-links";
 import { cn } from "@/lib/utils";
+import { useHelpTourStore } from "@/stores/help-tour-store";
 
-const NAVIGATION_ITEMS = [
+const PRIMARY_NAVIGATION_ITEMS = [
   { href: "/", label: "Map" },
   { href: "/plan/new", label: "Plan a site" },
   { href: "/feed", label: "Feed" },
   { href: "/community", label: "Community" },
-  { href: "/about", label: "About" },
+] as const;
+
+const LEARN_NAVIGATION_ITEMS = [
+  { href: "/guides", label: "Guides" },
+  { href: "/site-types", label: "Site types" },
   { href: "/blog", label: "Blog" },
   { href: "/news", label: "News" },
-  { href: "/site-types", label: "Site types" },
-  { href: "/guides", label: "Guides" },
+  { href: "/about", label: "About" },
   { href: "/affiliate", label: "Become an affiliate" },
 ] as const;
 
 /** Appended for expert/admin sessions only — mirrors expertProcedure at src/lib/server/trpc/init.ts. */
 const MODERATION_NAV_ITEM = { href: "/moderation", label: "Moderation" } as const;
 const MODERATION_ROLES = ["expert", "admin"];
-const AFFILIATE_REVIEW_NAV_ITEM = { href: "/dashboard/admin/affiliates", label: "Review affiliates" } as const;
-const AFFILIATE_INVITE_NAV_ITEM = { href: "/dashboard/affiliate", label: "Your invite link" } as const;
+const AFFILIATE_REVIEW_NAV_ITEM = {
+  href: "/dashboard/admin/affiliates",
+  label: "Review affiliates",
+} as const;
+const AFFILIATE_INVITE_NAV_ITEM = {
+  href: "/dashboard/affiliate",
+  label: "Your invite link",
+} as const;
 
 type NavigationItem = { href: string; label: string };
 
 /** Nav chrome steps up from `text-label`; see src/components/layout/AGENTS.md §contrast. */
-const navType = "font-editorial-label text-nav uppercase";
+const navType = "font-editorial-label text-nav uppercase whitespace-nowrap";
 
 /** Ink-filled controls carry the inverse ring — accent on ink is only 2.16:1. */
 const solidControl = cn(
@@ -52,7 +63,7 @@ function Wordmark() {
     <Link
       href="/"
       className={cn(
-        "flex h-full shrink-0 items-center pr-comfortable pl-page-inset font-editorial-display text-[0.9375rem] leading-none font-black tracking-[-0.04em] text-ink uppercase",
+        "flex h-full shrink-0 items-center pr-comfortable pl-page-inset font-editorial-display text-[0.9375rem] leading-none font-black tracking-[-0.04em] text-ink uppercase whitespace-nowrap",
         editorialFocusRing
       )}
     >
@@ -76,7 +87,7 @@ function GuestPlanNav({ compact = false }: { compact?: boolean }) {
         className={cn(
           compact
             ? "flex min-h-11 items-center rule-top-hairline border-t-rule-faint px-page-inset py-comfortable text-ink-muted hover:text-ink"
-            : "flex h-full items-center rule-left-hairline rule-top-heavy border-l-rule-faint border-t-transparent px-comfortable text-ink-muted hover:border-t-rule-faint hover:text-ink",
+            : "flex h-full shrink-0 items-center rule-left-hairline rule-top-heavy border-l-rule-faint border-t-transparent px-comfortable text-ink-muted hover:border-t-rule-faint hover:text-ink",
           navType,
           editorialFocusRing
         )}
@@ -86,7 +97,7 @@ function GuestPlanNav({ compact = false }: { compact?: boolean }) {
     );
   }
   return (
-    <div className={cn(compact ? "flex flex-col" : "relative flex h-full items-stretch")}>
+    <div className={cn(compact ? "flex flex-col" : "relative flex h-full shrink-0 items-stretch")}>
       <p
         id={labelId}
         className={cn(
@@ -125,16 +136,112 @@ function GuestPlanNav({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function DesktopNavigation({
-  pathname,
+function NavDropdown({
+  label,
   items,
+  pathname,
+  align = "left",
 }: {
-  pathname: string;
+  label: string;
   items: readonly NavigationItem[];
+  pathname: string;
+  align?: "left" | "right";
 }) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+
+  const hasActiveChild = items.some((item) => isActiveRoute(pathname, item.href));
+
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setOpen(false);
+        buttonRef.current?.focus();
+      }
+    }
+    function onPointerDown(e: PointerEvent) {
+      if (e.target instanceof Node && containerRef.current?.contains(e.target)) return;
+      setOpen(false);
+    }
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [open]);
+
   return (
-    <nav aria-label="Primary" className="hidden h-full md:flex">
-      {items.map((item) => {
+    <div ref={containerRef} className="relative flex h-full shrink-0 items-stretch">
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-expanded={open}
+        aria-controls={menuId}
+        onClick={() => setOpen((v) => !v)}
+        className={cn(
+          "flex h-full shrink-0 items-center gap-1.5 rule-left-hairline rule-top-heavy border-l-rule-faint px-comfortable transition-colors",
+          navType,
+          hasActiveChild || open
+            ? "border-t-accent text-ink"
+            : "border-t-transparent text-ink-muted hover:border-t-rule-faint hover:text-ink",
+          editorialFocusRing
+        )}
+      >
+        <span>{label}</span>
+        <ChevronDown
+          className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")}
+          aria-hidden="true"
+        />
+      </button>
+
+      <div
+        id={menuId}
+        hidden={!open}
+        className={cn(
+          "absolute top-full z-50 min-w-[13.5rem] rule-all-hairline border-rule bg-paper shadow-lg",
+          align === "right" ? "right-0" : "left-0"
+        )}
+      >
+        <ul className="flex flex-col py-1">
+          {items.map((item) => {
+            const active = isActiveRoute(pathname, item.href);
+            return (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => setOpen(false)}
+                  className={cn(
+                    "flex min-h-10 items-center justify-between px-comfortable py-2 transition-colors hover:bg-rule-faint/20",
+                    navType,
+                    active ? "text-ink" : "text-ink-muted hover:text-ink",
+                    editorialFocusRing
+                  )}
+                >
+                  <span>{item.label}</span>
+                  {active && <span aria-hidden className="h-1.5 w-4 bg-accent" />}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function DesktopNavigation({ pathname }: { pathname: string }) {
+  return (
+    <nav aria-label="Primary" className="hidden h-full min-w-0 items-stretch md:flex">
+      {PRIMARY_NAVIGATION_ITEMS.map((item) => {
         const active = isActiveRoute(pathname, item.href);
         return (
           <Link
@@ -142,11 +249,8 @@ function DesktopNavigation({
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex h-full items-center rule-left-hairline rule-top-heavy border-l-rule-faint px-comfortable transition-colors",
+              "flex h-full shrink-0 items-center rule-left-hairline rule-top-heavy border-l-rule-faint px-comfortable transition-colors",
               navType,
-              // The accent rule carries the active state alongside `aria-current`,
-              // so selection is never signalled by colour alone. Hover thickens
-              // the same rule rather than only shifting text colour.
               active
                 ? "border-t-accent text-ink"
                 : "border-t-transparent text-ink-muted hover:border-t-rule-faint hover:text-ink",
@@ -157,8 +261,41 @@ function DesktopNavigation({
           </Link>
         );
       })}
+      <NavDropdown label="Learn" items={LEARN_NAVIGATION_ITEMS} pathname={pathname} />
       <GuestPlanNav />
     </nav>
+  );
+}
+
+function HelpNavButton({ compact = false, onOpen }: { compact?: boolean; onOpen?: () => void }) {
+  const helpOpen = useHelpTourStore((s) => s.helpOpen);
+  const toggleHelp = useHelpTourStore((s) => s.toggleHelp);
+
+  return (
+    <button
+      type="button"
+      data-tour="help-button"
+      aria-expanded={helpOpen}
+      onClick={() => {
+        toggleHelp();
+        onOpen?.();
+      }}
+      className={cn(
+        "flex shrink-0 items-center gap-1.5 transition-colors",
+        navType,
+        compact
+          ? "min-h-11 w-full rule-top-hairline border-t-rule-faint px-page-inset py-comfortable text-ink hover:text-accent"
+          : "h-full rule-left-hairline rule-top-heavy border-l-rule-faint px-comfortable",
+        !compact &&
+          (helpOpen
+            ? "border-t-accent text-ink"
+            : "border-t-transparent text-ink-muted hover:border-t-rule-faint hover:text-ink"),
+        editorialFocusRing
+      )}
+    >
+      <HelpCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <span>Help</span>
+    </button>
   );
 }
 
@@ -167,7 +304,7 @@ function SignedOutActions({ compact }: { compact?: boolean }) {
     <Link
       href="/login"
       className={cn(
-        "flex items-center px-comfortable",
+        "flex shrink-0 items-center px-comfortable",
         navType,
         solidControl,
         compact ? "mx-page-inset h-11 justify-center" : "h-full",
@@ -181,12 +318,44 @@ function SignedOutActions({ compact }: { compact?: boolean }) {
 
 function SignedInActions({
   identity,
+  roleItems,
+  pathname,
   compact,
 }: {
   identity: string;
+  roleItems: readonly NavigationItem[];
+  pathname: string;
   compact?: boolean;
 }) {
   const [signingOut, setSigningOut] = useState(false);
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!open || compact) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setOpen(false);
+        buttonRef.current?.focus();
+      }
+    }
+    function onPointerDown(e: PointerEvent) {
+      if (e.target instanceof Node && containerRef.current?.contains(e.target)) return;
+      setOpen(false);
+    }
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [open, compact]);
 
   async function handleSignOut() {
     if (signingOut) return;
@@ -194,88 +363,143 @@ function SignedInActions({
     await signOut({ callbackUrl: "/" });
   }
 
+  const accountLinks: NavigationItem[] = [
+    { href: "/dashboard", label: "Dashboard" },
+    { href: "/dashboard/org", label: "Organization" },
+    ...roleItems,
+  ];
+
+  if (compact) {
+    return (
+      <div className="flex flex-col">
+        <span title={identity} className={cn("px-page-inset pb-snug text-ink-muted", navType)}>
+          {identity}
+        </span>
+
+        {accountLinks.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={cn(
+              "flex h-11 items-center rule-top-hairline border-t-rule-faint px-page-inset text-ink transition-colors hover:text-accent",
+              navType,
+              editorialFocusRing
+            )}
+          >
+            {item.label}
+          </Link>
+        ))}
+
+        <button
+          type="button"
+          onClick={handleSignOut}
+          disabled={signingOut}
+          aria-busy={signingOut}
+          className={cn(
+            "mx-page-inset mt-snug flex h-11 items-center justify-center px-comfortable",
+            navType,
+            solidControl
+          )}
+        >
+          {signingOut ? "Signing out" : "Sign out"}
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <div className={cn("flex", compact ? "flex-col" : "h-full items-stretch")}>
-      {/* Truncation is CSS-only, so assistive tech still reads the full identity. */}
-      <span
+    <div ref={containerRef} className="relative flex h-full shrink-0 items-stretch">
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-expanded={open}
+        aria-controls={menuId}
+        onClick={() => setOpen((v) => !v)}
         title={identity}
         className={cn(
-          "flex items-center text-ink-muted",
+          "flex h-full shrink-0 items-center gap-1.5 rule-left-hairline border-l-rule-faint px-comfortable text-ink transition-colors hover:text-accent",
           navType,
-          compact
-            ? "px-page-inset pb-snug"
-            : "hidden max-w-[18ch] truncate px-comfortable lg:flex"
-        )}
-      >
-        {identity}
-      </span>
-
-      <Link
-        href="/dashboard"
-        className={cn(
-          "flex items-center px-comfortable text-ink transition-colors hover:text-accent",
-          navType,
-          compact
-            ? "h-11 rule-top-hairline border-t-rule-faint px-page-inset"
-            : "h-full rule-left-hairline border-l-rule-faint",
           editorialFocusRing
         )}
       >
-        Dashboard
-      </Link>
-
-      {/* The org tree was reachable only from onboarding and invite-accept redirects: once a
-          signed-in user navigated away, /dashboard/org could only be reached by typing the
-          URL. Signed-in-only by construction, since SignedInActions renders for no one else. */}
-      <Link
-        href="/dashboard/org"
-        className={cn(
-          "flex items-center px-comfortable text-ink transition-colors hover:text-accent",
-          navType,
-          compact
-            ? "h-11 rule-top-hairline border-t-rule-faint px-page-inset"
-            : "h-full rule-left-hairline border-l-rule-faint",
-          editorialFocusRing
-        )}
-      >
-        Organization
-      </Link>
-
-      <button
-        type="button"
-        onClick={handleSignOut}
-        disabled={signingOut}
-        aria-busy={signingOut}
-        className={cn(
-          "flex items-center px-comfortable",
-          navType,
-          solidControl,
-          compact ? "mx-page-inset mt-snug h-11 justify-center" : "h-full"
-        )}
-      >
-        {signingOut ? "Signing out" : "Sign out"}
+        <span className="max-w-[14ch] truncate">{identity}</span>
+        <ChevronDown
+          className={cn("h-3.5 w-3.5 shrink-0 transition-transform", open && "rotate-180")}
+          aria-hidden="true"
+        />
       </button>
+
+      <div
+        id={menuId}
+        hidden={!open}
+        className="absolute top-full right-0 z-50 min-w-[14.5rem] rule-all-hairline border-rule bg-paper shadow-lg"
+      >
+        <ul className="flex flex-col py-1">
+          {accountLinks.map((item) => {
+            const active = isActiveRoute(pathname, item.href);
+            return (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => setOpen(false)}
+                  className={cn(
+                    "flex min-h-10 items-center justify-between px-comfortable py-2 transition-colors hover:bg-rule-faint/20",
+                    navType,
+                    active ? "text-ink" : "text-ink-muted hover:text-ink",
+                    editorialFocusRing
+                  )}
+                >
+                  <span>{item.label}</span>
+                  {active && <span aria-hidden className="h-1.5 w-4 bg-accent" />}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="rule-top-hairline border-t-rule-faint p-2">
+          <button
+            type="button"
+            onClick={handleSignOut}
+            disabled={signingOut}
+            aria-busy={signingOut}
+            className={cn(
+              "flex h-10 w-full items-center justify-center px-comfortable",
+              navType,
+              solidControl
+            )}
+          >
+            {signingOut ? "Signing out" : "Sign out"}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
 
-function AccountArea({ compact }: { compact?: boolean }) {
+function AccountArea({
+  pathname,
+  roleItems,
+  compact,
+}: {
+  pathname: string;
+  roleItems: readonly NavigationItem[];
+  compact?: boolean;
+}) {
   const { data: session, status } = useSession();
 
   if (status === "loading") {
-    // Sized to the resolved control so the bar does not reflow when the session
-    // lands, and announced rather than left as a silent flash of empty chrome.
     return (
       <div
         role="status"
         className={cn(
-          "flex items-center",
-          compact ? "px-page-inset" : "mr-page-inset"
+          "flex shrink-0 items-center",
+          compact ? "px-page-inset" : "mr-page-inset ml-comfortable"
         )}
       >
         <span
           aria-hidden
-          className={cn("bg-rule-faint", compact ? "h-11 w-full" : "h-6 w-28")}
+          className={cn("bg-rule-faint", compact ? "h-11 w-full" : "h-6 w-24")}
         />
         <span className="sr-only">Checking your session</span>
       </div>
@@ -289,6 +513,8 @@ function AccountArea({ compact }: { compact?: boolean }) {
   return (
     <SignedInActions
       identity={session.user.name ?? session.user.email ?? "Signed in"}
+      roleItems={roleItems}
+      pathname={pathname}
       compact={compact}
     />
   );
@@ -307,11 +533,15 @@ export default function TopBar() {
   const menuId = useId();
 
   const role = (session?.user as { platformRole?: string } | undefined)?.platformRole;
-  const navigationItems: NavigationItem[] = [
-    ...NAVIGATION_ITEMS,
+  const roleItems: NavigationItem[] = [
     ...(role && MODERATION_ROLES.includes(role) ? [MODERATION_NAV_ITEM] : []),
     ...(role === "admin" ? [AFFILIATE_REVIEW_NAV_ITEM] : []),
     ...(role === "affiliate" ? [AFFILIATE_INVITE_NAV_ITEM] : []),
+  ];
+
+  const compactNavItems: NavigationItem[] = [
+    ...PRIMARY_NAVIGATION_ITEMS,
+    ...LEARN_NAVIGATION_ITEMS,
   ];
 
   const closeMenu = useCallback(() => setMenuOpen(false), []);
@@ -320,9 +550,6 @@ export default function TopBar() {
     closeMenu();
   }, [pathname, closeMenu]);
 
-  // Disclosure dismissal, per the APG disclosure pattern: Escape restores focus
-  // to the toggle, while a pointer or a Tab that leaves the bar just closes it —
-  // this is a disclosure, not a modal, so focus is never trapped inside it.
   useEffect(() => {
     if (!menuOpen) return;
 
@@ -361,11 +588,12 @@ export default function TopBar() {
     >
       <div className="flex min-w-0 items-stretch">
         <Wordmark />
-        <DesktopNavigation pathname={pathname} items={navigationItems} />
+        <DesktopNavigation pathname={pathname} />
       </div>
 
-      <div className="hidden items-stretch md:flex">
-        <AccountArea />
+      <div className="hidden shrink-0 items-stretch md:flex">
+        <HelpNavButton />
+        <AccountArea pathname={pathname} roleItems={roleItems} />
       </div>
 
       <button
@@ -375,7 +603,7 @@ export default function TopBar() {
         aria-controls={menuId}
         onClick={() => setMenuOpen((open) => !open)}
         className={cn(
-          "flex items-center rule-left-hairline border-l-rule-faint px-page-inset text-ink transition-colors hover:text-accent md:hidden",
+          "flex shrink-0 items-center rule-left-hairline border-l-rule-faint px-page-inset text-ink transition-colors hover:text-accent md:hidden",
           navType,
           editorialFocusRing
         )}
@@ -383,15 +611,13 @@ export default function TopBar() {
         {menuOpen ? "Close" : "Menu"}
       </button>
 
-      {/* `hidden` is the HTML attribute, not the class: it takes the whole panel
-          out of the tab order and the accessibility tree while collapsed. */}
       <div
         id={menuId}
         hidden={!menuOpen}
-        className="absolute inset-x-0 top-full rule-bottom-massive border-b-rule bg-paper md:hidden"
+        className="absolute inset-x-0 top-full max-h-[calc(100dvh-var(--application-top-bar-height))] overflow-y-auto rule-bottom-massive border-b-rule bg-paper md:hidden"
       >
         <nav aria-label="Primary, compact" className="flex flex-col">
-          {navigationItems.map((item) => {
+          {compactNavItems.map((item) => {
             const active = isActiveRoute(pathname, item.href);
             return (
               <Link
@@ -413,10 +639,11 @@ export default function TopBar() {
             );
           })}
           <GuestPlanNav compact />
+          <HelpNavButton compact onOpen={closeMenu} />
         </nav>
 
         <div className="rule-top-medium border-t-rule py-comfortable">
-          <AccountArea compact />
+          <AccountArea pathname={pathname} roleItems={roleItems} compact />
         </div>
       </div>
     </header>

@@ -2,8 +2,10 @@
 
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { HelpGuideDrawer } from "@/components/help/HelpGuideDrawer";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import TopBar from "@/components/layout/TopBar";
+import { OnboardingTour } from "@/components/onboarding/OnboardingTour";
 
 /** Route trees that stay frameless all the way down: auth, onboarding, embeds. */
 const SUBTREES_WITHOUT_GLOBAL_NAVIGATION = [
@@ -47,6 +49,8 @@ export function ApplicationShell({ children }: { children: ReactNode }) {
       <div id="application-content" className="application-shell-with-top-bar">
         {children}
       </div>
+      <HelpGuideDrawer />
+      <OnboardingTour />
       <SiteFooter pathname={pathname} />
     </div>
   );
