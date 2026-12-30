@@ -33,6 +33,9 @@ vi.mock("@/lib/trpc/client", () => ({
   trpc: {
     interventions: {
       listProposed: { useQuery: mocks.listProposedQuery },
+      listPublicFeed: {
+        useQuery: () => ({ data: [], isPending: false, error: null }),
+      },
       getInterventionDetail: {
         useQuery: () => ({ data: undefined, isLoading: true, isError: false }),
       },

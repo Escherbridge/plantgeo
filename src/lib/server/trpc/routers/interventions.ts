@@ -608,6 +608,7 @@ export const interventionsRouter = router({
             number | null
           >`ST_X(ST_Centroid(${features.geom}))`,
           latitude: sql<number | null>`ST_Y(ST_Centroid(${features.geom}))`,
+          geojson: sql<string | null>`ST_AsGeoJSON(${features.geom})`,
           createdAt: features.createdAt,
         })
         .from(features)
@@ -634,6 +635,67 @@ export const interventionsRouter = router({
       return rows.map((row) => ({
         ...row,
         dataDetails: omitDataUrl(row.dataDetails),
+      }));
+    }),
+
+  /**
+   * Public, shareable site feed. Returns published sites and consenting proposals
+   * for visual browsing. When signed out, coordinates are rounded to ~1 km (2 decimals)
+   * and author identities/evidence links are omitted so items stay anonymized.
+   */
+  listPublicFeed: publicProcedure
+    .input(
+      z
+        .object({
+          type: InterventionTypeSchema.optional(),
+          limit: z.number().int().min(1).max(100).default(50),
+        })
+        .default({})
+    )
+    .query(async ({ ctx, input }) => {
+      const layerId = await resolveInterventionsLayerId(ctx);
+      const isSignedIn = Boolean(ctx.session?.user?.id);
+
+      const rows = await ctx.db
+        .select({
+          id: features.id,
+          status: features.status,
+          name: sql<string | null>`${features.properties} ->> 'name'`,
+          type: sql<string | null>`${features.properties} ->> 'type'`,
+          category: sql<string | null>`${features.properties} ->> 'category'`,
+          dataDetails: sql<DataInterventionDetails | null>`${features.properties} -> 'dataDetails'`,
+          dataOrigin: sql<string | null>`${features.properties} ->> 'dataOrigin'`,
+          description: sql<string | null>`${features.properties} ->> 'description'`,
+          longitude: sql<number | null>`ST_X(ST_Centroid(${features.geom}))`,
+          latitude: sql<number | null>`ST_Y(ST_Centroid(${features.geom}))`,
+          geojson: sql<string | null>`ST_AsGeoJSON(${features.geom})`,
+          createdAt: features.createdAt,
+        })
+        .from(features)
+        .where(
+          and(
+            eq(features.layerId, layerId),
+            sql`(${features.status} = ${PUBLISHED_STATUS} OR (${features.status} = ${RECOMMENDATION_STATUS} AND ${features.properties} ->> 'publicationConsent' = 'true'))`,
+            input.type
+              ? sql`${features.properties} ->> 'type' = ${input.type}`
+              : undefined
+          )
+        )
+        .orderBy(desc(features.createdAt))
+        .limit(input.limit);
+
+      return rows.map((row) => ({
+        ...row,
+        longitude:
+          row.longitude !== null && !isSignedIn
+            ? Math.round(row.longitude * 100) / 100
+            : row.longitude,
+        latitude:
+          row.latitude !== null && !isSignedIn
+            ? Math.round(row.latitude * 100) / 100
+            : row.latitude,
+        dataDetails: omitDataUrl(row.dataDetails),
+        anonymized: !isSignedIn,
       }));
     }),
 
@@ -924,23 +986,30 @@ export const interventionsRouter = router({
       const props = (row.properties ?? {}) as Record<string, unknown>;
       const submittedByUserId =
         typeof props.submittedByUserId === "string" ? props.submittedByUserId : null;
+      const hasPublicationConsent = props.publicationConsent === true || props.publicationConsent === "true";
 
-      if (row.status !== PUBLISHED_STATUS && !viewerUserId) {
+      if (row.status !== PUBLISHED_STATUS && !viewerUserId && !hasPublicationConsent) {
         throw new TRPCError({
           code: "UNAUTHORIZED",
-          message: "Sign in to view a site awaiting review",
+          message: "Sign in to view this private site",
         });
       }
 
-      // Resolve submitter display name
+      const anonymized = !viewerUserId;
+
+      // Resolve submitter display name (anonymized when signed out)
       let submitterName: string | null = null;
       if (submittedByUserId) {
-        const [u] = await ctx.db
-          .select({ name: users.name })
-          .from(users)
-          .where(eq(users.id, submittedByUserId))
-          .limit(1);
-        submitterName = u?.name ?? null;
+        if (anonymized) {
+          submitterName = "PlantGeo contributor";
+        } else {
+          const [u] = await ctx.db
+            .select({ name: users.name })
+            .from(users)
+            .where(eq(users.id, submittedByUserId))
+            .limit(1);
+          submitterName = u?.name ?? null;
+        }
       }
 
       // Attached AI analysis sessions + turns (treated as user-attributed research threads)
@@ -988,10 +1057,10 @@ export const interventionsRouter = router({
       const aiSessions = attachedConvs.map((c) => ({
         id: c.id,
         title: c.title,
-        authorName: c.authorName ?? "PlantGeo member",
-        userId: c.userId,
-        lat: c.lat,
-        lon: c.lon,
+        authorName: anonymized ? "PlantGeo contributor" : (c.authorName ?? "PlantGeo member"),
+        userId: anonymized ? null : c.userId,
+        lat: anonymized ? Math.round(c.lat * 100) / 100 : c.lat,
+        lon: anonymized ? Math.round(c.lon * 100) / 100 : c.lon,
         createdAt: c.createdAt.toISOString(),
         turns: (messagesByConv.get(c.id) ?? []).map((m) => ({
           id: m.id,
@@ -1035,12 +1104,19 @@ export const interventionsRouter = router({
           typeof props.lifecycleStage === "string" ? props.lifecycleStage : "proposed",
         createdAt: row.createdAt?.toISOString() ?? null,
         updatedAt: row.updatedAt?.toISOString() ?? null,
-        longitude: row.longitude,
-        latitude: row.latitude,
+        longitude:
+          row.longitude !== null && anonymized
+            ? Math.round(row.longitude * 100) / 100
+            : row.longitude,
+        latitude:
+          row.latitude !== null && anonymized
+            ? Math.round(row.latitude * 100) / 100
+            : row.latitude,
         geojson: row.geojson,
-        submittedByUserId,
+        anonymized,
+        submittedByUserId: anonymized ? null : submittedByUserId,
         submitterName,
-        dataDetails: readDataInterventionDetails(props.dataDetails),
+        dataDetails: anonymized ? omitDataUrl(readDataInterventionDetails(props.dataDetails)) : readDataInterventionDetails(props.dataDetails),
         dataOrigin: typeof props.dataOrigin === "string" ? props.dataOrigin : null,
         dossier: parseSiteDossier(props.dossier),
         canEditDossier,
@@ -1049,7 +1125,7 @@ export const interventionsRouter = router({
           publicId: p.publicId,
           title: p.title,
           description: p.description,
-          ownerName: p.ownerName ?? "Guest planner",
+          ownerName: anonymized ? "PlantGeo planner" : (p.ownerName ?? "Guest planner"),
           updatedAt: p.updatedAt.toISOString(),
         })),
       };

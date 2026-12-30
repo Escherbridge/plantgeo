@@ -1,13 +1,16 @@
 "use client";
 
 import {
+  Check,
   CheckCircle2,
   ClipboardList,
   Compass,
   FileText,
   Layers,
+  Lock,
   MapPin,
   Plus,
+  Share2,
   Sparkles,
   Wrench,
 } from "lucide-react";
@@ -78,6 +81,7 @@ export function SitePostView({ siteId }: { siteId: string }) {
   });
 
   const [editingDossier, setEditingDossier] = useState(false);
+  const [copiedShare, setCopiedShare] = useState(false);
   const [draftTypes, setDraftTypes] = useState<string[]>([]);
   const [draftResearch, setDraftResearch] = useState("");
   const [draftDecisions, setDraftDecisions] = useState("");
@@ -219,8 +223,40 @@ export function SitePostView({ siteId }: { siteId: string }) {
             <Plus className="mr-1.5 inline h-4 w-4" aria-hidden="true" />
             Create site plan for this site
           </EditorialActionLink>
+          <button
+            type="button"
+            onClick={() => {
+              void navigator.clipboard?.writeText(window.location.href).then(() => {
+                setCopiedShare(true);
+                window.setTimeout(() => setCopiedShare(false), 1800);
+              });
+            }}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded border border-rule px-3 py-2 font-editorial-label text-xs text-ink uppercase hover:border-accent",
+              editorialFocusRing
+            )}
+          >
+            {copiedShare ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                Link copied
+              </>
+            ) : (
+              <>
+                <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Share site
+              </>
+            )}
+          </button>
           <InterventionLikeButton featureId={site.id} />
         </div>
+
+        {site.anonymized && (
+          <p className="mt-3 inline-flex items-center gap-1.5 rounded border border-rule-faint bg-rule-faint/10 px-2.5 py-1 text-xs text-ink-muted">
+            <Lock className="h-3 w-3" aria-hidden="true" />
+            Public anonymized view (~1 km coordinates, contributor names hidden). Sign in for exact coordinates and full attribution.
+          </p>
+        )}
       </header>
 
       {/* Section 01: Rich Site Dossier */}
