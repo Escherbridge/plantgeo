@@ -94,7 +94,7 @@ describe("InterventionFeed social row (FR-4)", () => {
     expect(screen.getByRole("option", { name: "Data submission" })).toBeTruthy();
     expect(screen.getByText("Community collection plan")).toBeTruthy();
     expect(screen.getByText("Fire detections")).toBeTruthy();
-    expect(screen.getByText(/Awaiting review/)).toBeTruthy();
+    expect(screen.getAllByText(/Awaiting review/).length).toBeGreaterThan(0);
     expect(screen.queryByText("Verified source data")).toBeNull();
   });
 
@@ -128,11 +128,11 @@ describe("InterventionFeed social row (FR-4)", () => {
     ).toBe(PROPOSAL.id);
   });
 
-  it("keeps the whole feed, social controls included, behind the existing sign-in gate", () => {
+  it("shows public anonymized feed notice when signed out", () => {
     mocks.session = { data: null, status: "unauthenticated" };
     render(<InterventionFeed />);
 
-    expect(screen.getByText("Sign in required")).toBeTruthy();
+    expect(screen.getByText(/Browsing public anonymized previews/)).toBeTruthy();
     expect(screen.queryByTestId("like-button-stub")).toBeNull();
     expect(screen.queryByTestId("comment-thread-stub")).toBeNull();
   });
