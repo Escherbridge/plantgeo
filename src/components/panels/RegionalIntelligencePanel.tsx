@@ -20,14 +20,14 @@ function MessageBubble({ message, conversationId }: { message: ChatMessage; conv
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] break-words rounded-lg bg-blue-600 px-3 py-2 text-sm text-white">
+        <div className="max-w-[85%] break-words rounded-lg bg-[hsl(var(--primary))] px-3.5 py-2 text-sm font-medium text-[hsl(var(--primary-foreground))]">
           {message.content}
         </div>
       </div>
     );
   }
 
-  if (message.parsedResponse) return <div>
+  if (message.parsedResponse) return <div className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted)/0.35)] p-3.5">
     <RegionalIntelligenceReport response={message.parsedResponse} />
     {conversationId && message.savedMessageId && <MessageFeedback conversationId={conversationId} messageId={message.savedMessageId} />}
   </div>;
@@ -35,10 +35,10 @@ function MessageBubble({ message, conversationId }: { message: ChatMessage; conv
   return (
     <div
       role={message.isStreaming ? 'status' : undefined}
-      className="whitespace-pre-wrap break-words rounded-lg bg-gray-50 px-3 py-2 text-sm dark:bg-gray-800"
+      className="whitespace-pre-wrap break-words rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted)/0.45)] px-3.5 py-2.5 text-sm text-[hsl(var(--foreground))]"
     >
       {message.content || (message.isStreaming ? 'Reviewing this location…' : 'No analysis was completed.')}
-      {message.isStreaming && <span aria-hidden="true" className="ml-1 animate-pulse">|</span>}
+      {message.isStreaming && <span aria-hidden="true" className="ml-1 animate-pulse text-[hsl(var(--primary))]">|</span>}
       {!message.isStreaming && conversationId && message.savedMessageId && <MessageFeedback conversationId={conversationId} messageId={message.savedMessageId} />}
     </div>
   );
@@ -69,8 +69,8 @@ function PanelFailure({ embedded, onRetry }: { embedded: boolean; onRetry: () =>
       data-testid="regional-intelligence-panel"
       className={
         embedded
-          ? 'flex h-full w-full flex-col gap-2 bg-white p-3 text-sm dark:bg-gray-900'
-          : 'absolute right-0 top-0 z-50 flex h-full w-full flex-col gap-2 border-l bg-white p-3 text-sm shadow-xl sm:w-96 dark:border-gray-700 dark:bg-gray-900'
+          ? 'flex h-full w-full flex-col gap-2 bg-[hsl(var(--card))] p-3 text-sm text-[hsl(var(--card-foreground))]'
+          : 'absolute right-0 top-0 z-50 flex h-full w-full flex-col gap-2 border-l border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3 text-sm text-[hsl(var(--card-foreground))] shadow-xl sm:w-[32rem]'
       }
     >
       <p>The analysis panel could not be displayed.</p>
@@ -173,8 +173,8 @@ function RegionalIntelligencePanelBody({ embedded }: { embedded: boolean }) {
       data-testid="regional-intelligence-panel"
       className={
         embedded
-          ? 'flex h-full w-full flex-col bg-white dark:bg-gray-900'
-          : 'absolute right-0 top-0 z-50 flex h-full w-full flex-col border-l bg-white shadow-xl sm:w-96 dark:border-gray-700 dark:bg-gray-900'
+          ? 'flex h-full w-full flex-col bg-[hsl(var(--card))] text-[hsl(var(--card-foreground))]'
+          : 'absolute right-0 top-0 z-50 flex h-full w-full flex-col border-l border-[hsl(var(--border))] bg-[hsl(var(--card))] text-[hsl(var(--card-foreground))] shadow-xl sm:w-[32rem]'
       }
     >
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
@@ -188,22 +188,22 @@ function RegionalIntelligencePanelBody({ embedded }: { embedded: boolean }) {
       {/* Header. Embedded, the workspace shell already states the coordinate and owns the one
           close control, so a second header here would be a second X with different semantics. */}
       {!embedded && (
-      <div className="flex items-center justify-between border-b p-3 dark:border-gray-700">
+      <div className="flex items-center justify-between border-b border-[hsl(var(--border))] p-3">
         <div className="flex min-w-0 items-center gap-2">
-          <MapPin aria-hidden="true" className="h-4 w-4 shrink-0 text-blue-500" />
+          <MapPin aria-hidden="true" className="h-4 w-4 shrink-0 text-[hsl(var(--primary))]" />
           <div className="min-w-0">
-            <h2 id="regional-intelligence-title" className="truncate text-sm font-medium">
+            <h2 id="regional-intelligence-title" className="truncate text-sm font-medium text-[hsl(var(--foreground))]">
               {selectedLocation.lat.toFixed(coordinatePrecision)}°,{' '}
               {selectedLocation.lon.toFixed(coordinatePrecision)}°
             </h2>
-            <p className="text-[11px] text-gray-500">{AI_GENERATED_LABEL} advisor</p>
+            <p className="text-[11px] text-[hsl(var(--muted-foreground))]">{AI_GENERATED_LABEL} advisor</p>
           </div>
         </div>
         <button
           type="button"
           onClick={closePanel}
           aria-label="Close regional intelligence analysis"
-          className="flex min-h-11 min-w-11 items-center justify-center rounded hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:hover:bg-gray-800"
+          className="flex min-h-11 min-w-11 items-center justify-center rounded text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
         >
           <X aria-hidden="true" className="h-4 w-4" />
         </button>
@@ -216,28 +216,28 @@ function RegionalIntelligencePanelBody({ embedded }: { embedded: boolean }) {
           <span> below stretches with them and pins its text to the top while the button and
           the links centre theirs -- four items in one row at two different baselines. Centring
           here fixes all of them and lets the children keep their own display. */}
-      <div className="flex flex-wrap gap-3 border-b px-3 py-2 text-xs max-sm:items-center">
-        <button type="button" disabled={isLoading} className={`text-blue-600 hover:underline disabled:opacity-50 ${TOUCH_TARGET}`} onClick={() => {
+      <div className="flex flex-wrap items-center gap-3 border-b border-[hsl(var(--border))] bg-[hsl(var(--muted)/0.3)] px-3.5 py-2 text-xs max-sm:items-center">
+        <button type="button" disabled={isLoading} className={`font-medium text-[hsl(var(--primary))] hover:underline disabled:opacity-50 ${TOUCH_TARGET}`} onClick={() => {
           useRegionalIntelligenceStore.getState().openPanel(selectedLocation.lat, selectedLocation.lon, selectedLocation.precision);
           setInput('');
         }}>New chat</button>
-        <Link href="/dashboard/conversations" className={`text-blue-600 hover:underline ${TOUCH_TARGET}`}>Chat history</Link>
-        {conversationId && <Link href={`/dashboard/conversations/${conversationId}`} className={`text-blue-600 hover:underline ${TOUCH_TARGET}`}>Saved conversation</Link>}
-        <span className="text-gray-500">Private to your account</span>
+        <Link href="/dashboard/conversations" className={`font-medium text-[hsl(var(--primary))] hover:underline ${TOUCH_TARGET}`}>Chat history</Link>
+        {conversationId && <Link href={`/dashboard/conversations/${conversationId}`} className={`font-medium text-[hsl(var(--primary))] hover:underline ${TOUCH_TARGET}`}>Saved conversation</Link>}
+        <span className="text-[hsl(var(--muted-foreground))]">Private to your account</span>
       </div>
-      <div className="flex-1 space-y-3 overflow-y-auto p-3">
-        {activity.length > 0 && <details className="rounded border p-2 text-xs">
+      <div className="flex-1 space-y-3 overflow-y-auto p-3.5">
+        {activity.length > 0 && <details className="rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted)/0.35)] p-2.5 text-xs text-[hsl(var(--foreground))]">
           {/* NO display class here. A `summary` is `display: list-item`, and that is the only
               reason ::marker paints the disclosure triangle -- setting any other display
               removes it, which would leave this row as plain bold text with no affordance and
               no open/closed indicator, on the one viewport where `cursor-pointer` means
               nothing. `min-height` applies to a list-item box, so TOUCH_TARGET alone is
               enough; vertical padding, never `flex`, is the way to centre this label. */}
-          <summary className={`cursor-pointer font-medium ${TOUCH_TARGET} max-sm:py-3`}>Activity in this session ({activity.length})</summary>
-          <ol className="mt-2 space-y-1">{activity.map(event => <li key={event.id}><time dateTime={event.at}>{new Date(event.at).toLocaleTimeString()}</time> — {event.label}</li>)}</ol>
+          <summary className={`cursor-pointer font-medium text-[hsl(var(--foreground))] ${TOUCH_TARGET} max-sm:py-3`}>Activity in this session ({activity.length})</summary>
+          <ol className="mt-2 space-y-1 text-[hsl(var(--muted-foreground))]">{activity.map(event => <li key={event.id}><time dateTime={event.at}>{new Date(event.at).toLocaleTimeString()}</time> — {event.label}</li>)}</ol>
         </details>}
         {messages.length === 0 && !isLoading && (
-          <div className="flex h-full items-center justify-center p-4 text-center text-sm text-gray-500">
+          <div className="flex h-full items-center justify-center p-4 text-center text-sm text-[hsl(var(--muted-foreground))]">
             Ask about this location to get AI-generated remediation suggestions.
           </div>
         )}
@@ -245,26 +245,26 @@ function RegionalIntelligencePanelBody({ embedded }: { embedded: boolean }) {
           <MessageBubble key={message.id} message={message} conversationId={conversationId} />
         ))}
         {toolActivity && isLoading && (
-          <p className="flex items-center gap-2 text-xs text-gray-500">
-            <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin" />
+          <p className="flex items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]">
+            <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-[hsl(var(--primary))]" />
             {toolActivity}
           </p>
         )}
         {liveSources && <SourcesDisclosure sources={liveSources} heading="Sources so far" />}
         {analysisCancelled && !isLoading && (
-          <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+          <div role="status" className="rounded-lg border border-amber-500/40 bg-amber-950/40 p-3 text-sm text-amber-200">
             <p>Analysis was canceled. No analysis was completed.</p>
             <button
               type="button"
               onClick={() => void retryLastRequest()}
-              className="mt-1 flex min-h-11 items-center rounded px-2 text-xs underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+              className="mt-1 flex min-h-11 items-center rounded px-2 text-xs font-medium text-amber-300 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
             >
               Resume analysis
             </button>
           </div>
         )}
         {error && (
-          <div role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-600 dark:bg-red-900/20">
+          <div role="alert" className="rounded-lg border border-red-500/40 bg-red-950/45 p-3 text-sm text-red-200">
             <p>{error}</p>
             <div className="mt-1 flex gap-2">
               {errorRetryable && (
@@ -272,7 +272,7 @@ function RegionalIntelligencePanelBody({ embedded }: { embedded: boolean }) {
                   type="button"
                   onClick={() => void retryLastRequest()}
                   disabled={isLoading}
-                  className="flex min-h-11 items-center rounded px-2 text-xs underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:opacity-50"
+                  className="flex min-h-11 items-center rounded px-2 text-xs font-medium text-red-300 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:opacity-50"
                 >
                   Retry
                 </button>
@@ -280,7 +280,7 @@ function RegionalIntelligencePanelBody({ embedded }: { embedded: boolean }) {
               <button
                 type="button"
                 onClick={() => setError(null)}
-                className="flex min-h-11 items-center rounded px-2 text-xs underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                className="flex min-h-11 items-center rounded px-2 text-xs font-medium text-red-300 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
               >
                 Dismiss
               </button>
@@ -291,13 +291,13 @@ function RegionalIntelligencePanelBody({ embedded }: { embedded: boolean }) {
       </div>
 
       {/* Input */}
-      <div className="border-t p-3 dark:border-gray-700">
+      <div className="border-t border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3.5">
         {isLoading && (
           <div className="mb-2 flex justify-end">
             <button
               type="button"
               onClick={cancelAnalysis}
-              className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded px-3 text-xs font-medium text-blue-700 underline hover:text-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-blue-400"
+              className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded px-3 text-xs font-medium text-[hsl(var(--primary))] underline hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
             >
               Cancel
             </button>
@@ -317,14 +317,14 @@ function RegionalIntelligencePanelBody({ embedded }: { embedded: boolean }) {
             placeholder="Ask a follow-up question..."
             maxLength={1000}
             disabled={isLoading}
-            className={`min-h-11 flex-1 rounded-lg border bg-gray-50 px-3 py-2 text-sm outline-none focus-visible:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 ${NO_IOS_FOCUS_ZOOM}`}
+            className={`min-h-11 flex-1 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 text-sm text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] outline-none focus-visible:border-[hsl(var(--primary))] focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] disabled:opacity-50 ${NO_IOS_FOCUS_ZOOM}`}
           />
           <button
             type="button"
             aria-label="Send follow-up question"
             onClick={() => void handleSend()}
             disabled={isLoading || !input.trim()}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-blue-600 px-3 py-2 text-white hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:opacity-50"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-[hsl(var(--primary))] px-3.5 py-2 text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2 disabled:opacity-50"
           >
             {isLoading ? (
               <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />

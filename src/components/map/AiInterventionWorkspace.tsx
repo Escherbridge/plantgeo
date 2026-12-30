@@ -8,6 +8,7 @@ import { LayerIcon } from "@/components/map/layer-panel/layer-icons";
 import { AgentInteraction } from "@/components/map/AgentInteraction";
 import { InterventionProposalForm } from "@/components/panels/InterventionProposalForm";
 import { getStyle } from "@/lib/map/styles";
+import { useMap } from "@/lib/map/map-context";
 import { MAP_MAX_ZOOM } from "@/lib/map/camera-limits";
 import { LAYER_REGISTRY, type LayerToggleId } from "@/lib/map/layer-registry";
 import { useLayerToggle, useToggleLayer } from "@/lib/map/layer-toggle-context";
@@ -88,6 +89,20 @@ export function AiInterventionWorkspace({
     setMode(initialMode);
   }
   const [lon, lat] = coordinates;
+  const mainMap = useMap();
+
+  // Smoothly frame the selected coordinate within the effective regional query radius (~0.25°).
+  useEffect(() => {
+    if (!mainMap || typeof mainMap.flyTo !== "function") return;
+    const currentZoom = typeof mainMap.getZoom === "function" ? mainMap.getZoom() : 0;
+    const targetZoom = Math.min(Math.max(currentZoom, 10.5), 14);
+    mainMap.flyTo({
+      center: [lon, lat],
+      zoom: targetZoom,
+      duration: 900,
+      essential: true,
+    });
+  }, [mainMap, lat, lon]);
 
   const isAnalysisOpen = useRegionalIntelligenceStore((state) => state.isOpen);
   const analysisLocation = useRegionalIntelligenceStore((state) => state.selectedLocation);
@@ -235,7 +250,7 @@ export function AiInterventionWorkspace({
       // have run UNDER the dock, and this sits at z-30 against the dock's z-10, so the dock
       // would have been the one hidden. Below `sm` the workspace goes full-screen, which is the
       // same takeover the dock itself performs there.
-      className="absolute right-0 top-0 z-30 flex h-full w-[min(24rem,calc(100vw-19rem))] flex-col border-l border-[hsl(var(--border))] bg-[hsl(var(--card))] text-[hsl(var(--card-foreground))] shadow-xl max-sm:w-full"
+      className="absolute right-0 top-0 z-30 flex h-full w-[min(34rem,calc(100vw-19rem))] flex-col border-l border-[hsl(var(--border))] bg-[hsl(var(--card))] text-[hsl(var(--card-foreground))] shadow-xl max-sm:w-full"
     >
       <header className="flex items-start justify-between gap-3 border-b border-[hsl(var(--border))] p-3">
         <div className="flex min-w-0 items-center gap-2">

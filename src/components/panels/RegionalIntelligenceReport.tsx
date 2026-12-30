@@ -26,12 +26,12 @@ import { ReportErrorBoundary } from './ReportErrorBoundary';
 // §"Regional report view-model" for what was removed and why.
 
 const RISK_TONES: Record<string, { rule: string; text: string }> = {
-  low: { rule: 'border-emerald-600', text: 'text-emerald-800 dark:text-emerald-300' },
-  moderate: { rule: 'border-amber-500', text: 'text-amber-800 dark:text-amber-300' },
-  high: { rule: 'border-orange-600', text: 'text-orange-800 dark:text-orange-300' },
-  critical: { rule: 'border-red-600', text: 'text-red-800 dark:text-red-300' },
+  low: { rule: 'border-emerald-500', text: 'text-emerald-400' },
+  moderate: { rule: 'border-amber-500', text: 'text-amber-400' },
+  high: { rule: 'border-orange-500', text: 'text-orange-400' },
+  critical: { rule: 'border-red-500', text: 'text-red-400' },
 };
-const UNKNOWN_RISK_TONE = { rule: 'border-gray-400', text: 'text-gray-700 dark:text-gray-300' };
+const UNKNOWN_RISK_TONE = { rule: 'border-[hsl(var(--border))]', text: 'text-[hsl(var(--muted-foreground))]' };
 
 const STATUS_DOTS: Record<SourceStatus, string> = {
   Found: 'bg-emerald-500',
@@ -42,10 +42,10 @@ const STATUS_DOTS: Record<SourceStatus, string> = {
   Error: 'bg-red-500',
 };
 
-const MUTED = 'text-gray-600 dark:text-gray-400';
+const MUTED = 'text-[hsl(var(--muted-foreground))]';
 const SECTION_HEADING = `font-editorial-label text-[11px] font-medium uppercase tracking-[0.12em] ${MUTED}`;
 const DISCLOSURE_BUTTON =
-  `rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${TOUCH_TARGET}`;
+  `rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] ${TOUCH_TARGET}`;
 
 function DisclosureChevron({ open }: { open: boolean }) {
   return <ChevronDown aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />;
@@ -64,7 +64,7 @@ function ShowAllButton({ hidden, expanded, onToggle, controls }: {
   if (hidden === 0) return null;
   return (
     <button type="button" aria-expanded={expanded} aria-controls={controls} onClick={onToggle}
-      className={`${DISCLOSURE_BUTTON} min-h-8 text-xs text-blue-700 underline-offset-2 hover:underline dark:text-blue-400`}>
+      className={`${DISCLOSURE_BUTTON} min-h-8 text-xs text-[hsl(var(--primary))] underline-offset-2 hover:underline`}>
       {expanded ? 'Show fewer' : `Show ${hidden} more`}
     </button>
   );
@@ -82,13 +82,13 @@ function SourceRowItem({ row }: { row: SourceRow }) {
   return (
     <div>
       <button type="button" aria-expanded={open} aria-controls={detailsId} onClick={() => setOpen(!open)}
-        className={`${DISCLOSURE_BUTTON} flex min-h-8 w-full items-start gap-2 py-1 text-left hover:bg-gray-50 dark:hover:bg-gray-800`}>
+        className={`${DISCLOSURE_BUTTON} flex min-h-8 w-full items-start gap-2 py-1 text-left hover:bg-[hsl(var(--muted)/0.4)]`}>
         {dot}
         <span className="min-w-0 flex-1 break-words">{summary}</span>
         <DisclosureChevron open={open} />
       </button>
       {open && (
-        <ul id={detailsId} className={`mb-1 ml-3.5 space-y-0.5 border-l pl-2 dark:border-gray-700 ${MUTED}`}>
+        <ul id={detailsId} className={`mb-1 ml-3.5 space-y-0.5 border-l border-[hsl(var(--border))] pl-2 ${MUTED}`}>
           {row.details.map((detail) => <li key={detail} className="break-words">{detail}</li>)}
           {row.citations.map((citation) => (
             <li key={citation.recordId} className="break-words">
@@ -97,7 +97,7 @@ function SourceRowItem({ row }: { row: SourceRow }) {
                 <>
                   {' · '}
                   <a href={citation.url} target="_blank" rel="noopener noreferrer nofollow"
-                    className="text-blue-700 underline dark:text-blue-400">
+                    className="text-[hsl(var(--primary))] underline">
                     Source <span className="sr-only">for {citation.title} (opens in a new tab)</span>
                   </a>
                 </>
@@ -117,7 +117,7 @@ export function SourcesDisclosure({ sources, heading = 'Sources' }: { sources: S
   const { rows, gaps, caveats, webSources } = sources;
   if (!rows.length && !gaps.length && !caveats.length && !webSources.length) return null;
   return (
-    <section className="border-t pt-1 text-xs dark:border-gray-700">
+    <section className="border-t border-[hsl(var(--border))] pt-1 text-xs">
       <h4>
         <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}
           className={`${DISCLOSURE_BUTTON} flex min-h-11 w-full items-center justify-between gap-2 font-semibold`}>
@@ -155,7 +155,7 @@ export function SourcesDisclosure({ sources, heading = 'Sources' }: { sources: S
                 {webSources.map((source) => (
                   <li key={source.url} className="break-words">
                     <a href={source.url} target="_blank" rel="noopener noreferrer nofollow"
-                      className="text-blue-700 underline dark:text-blue-400">{source.title}</a>
+                      className="text-[hsl(var(--primary))] underline">{source.title}</a>
                   </li>
                 ))}
               </ul>
@@ -193,15 +193,15 @@ function ReportActions({ response, view }: { response: RegionalIntelligenceRespo
       setStatus('Copy is unavailable here. Download Markdown instead.');
     }
   };
-  const item = `${DISCLOSURE_BUTTON} block min-h-9 w-full px-3 text-left text-xs hover:bg-gray-100 dark:hover:bg-gray-800`;
+  const item = `${DISCLOSURE_BUTTON} block min-h-9 w-full px-3 text-left text-xs text-[hsl(var(--popover-foreground))] hover:bg-[hsl(var(--muted))]`;
   return (
     <div className="relative shrink-0" onKeyDown={(event) => { if (event.key === 'Escape') setOpen(false); }}>
       <button type="button" aria-expanded={open} aria-controls={menuId} onClick={() => setOpen(!open)}
-        className={`${DISCLOSURE_BUTTON} flex min-h-9 items-center gap-1 rounded border px-2.5 text-xs font-medium hover:bg-gray-50 dark:border-gray-600 dark:hover:bg-gray-800`}>
+        className={`${DISCLOSURE_BUTTON} flex min-h-9 items-center gap-1 rounded border border-[hsl(var(--border))] px-2.5 text-xs font-medium text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]`}>
         Export <DisclosureChevron open={open} />
       </button>
       {open && (
-        <ul id={menuId} className="absolute bottom-full right-0 z-10 mb-1 w-44 rounded border bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-900">
+        <ul id={menuId} className="absolute bottom-full right-0 z-10 mb-1 w-44 rounded border border-[hsl(var(--border))] bg-[hsl(var(--popover))] py-1 shadow-lg">
           <li><button type="button" className={item} onClick={() => void run(copy)()}>Copy as text</button></li>
           <li><button type="button" className={item} onClick={() => void run(() => downloadFile(reportViewToMarkdown(view), 'text/markdown', 'md'))()}>Download Markdown</button></li>
           <li><button type="button" className={item} onClick={() => void run(() => downloadFile(JSON.stringify(response, null, 2), 'application/json', 'json'))()}>Download JSON</button></li>
@@ -231,7 +231,7 @@ function ReportBody({ response }: { response: RegionalIntelligenceResponse }) {
       </header>
 
       {view.sources.isPartial && (
-        <p role="note" className="rounded bg-amber-50 px-2 py-1 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+        <p role="note" className="rounded border border-amber-500/40 bg-amber-950/40 px-2.5 py-1.5 text-xs text-amber-200">
           {PARTIAL_NOTE}
         </p>
       )}
@@ -260,8 +260,8 @@ function ReportBody({ response }: { response: RegionalIntelligenceResponse }) {
             <ol id={recommendationsId} className="space-y-2">
               {recommendations.visible.map((item, index) => (
                 <li key={index} className="break-words">
-                  <p className="font-medium">{recommendationLine(item)}</p>
-                  {item.rationale && <p className="text-gray-700 dark:text-gray-300">{item.rationale}</p>}
+                  <p className="font-medium text-[hsl(var(--foreground))]">{recommendationLine(item)}</p>
+                  {item.rationale && <p className="text-[hsl(var(--muted-foreground))]">{item.rationale}</p>}
                   {item.groundingNote && <p className={`text-xs ${MUTED}`}>{NOT_GROUNDED_LABEL}</p>}
                 </li>
               ))}
@@ -279,7 +279,7 @@ function ReportBody({ response }: { response: RegionalIntelligenceResponse }) {
       <SourcesDisclosure sources={view.sources} />
 
       {/* The one footer block: AI_GENERATED_DISCLAIMER verbatim, small and muted (gray-600/400 meet WCAG AA). */}
-      <footer className="flex items-start justify-between gap-2 border-t pt-2 dark:border-gray-700">
+      <footer className="flex items-start justify-between gap-2 border-t border-[hsl(var(--border))] pt-2">
         <p className={`min-w-0 flex-1 text-[11px] leading-snug ${MUTED}`}>{AI_GENERATED_DISCLAIMER}</p>
         <ReportActions response={response} view={view} />
       </footer>
@@ -291,7 +291,7 @@ function ReportBody({ response }: { response: RegionalIntelligenceResponse }) {
 export function RegionalIntelligenceReport({ response }: { response: RegionalIntelligenceResponse }) {
   return (
     <ReportErrorBoundary resetKey={response} fallback={() => (
-      <p role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">
+      <p role="alert" className="rounded border border-red-500/40 bg-red-950/45 p-3 text-sm text-red-200">
         This report could not be displayed. Its saved data is incomplete or in an unexpected format.
       </p>
     )}>
