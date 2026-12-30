@@ -1,5 +1,4 @@
 import { PublicJsonLd } from "@/components/content/PublicJsonLd";
-import { CrawlableHome } from "@/components/home/CrawlableHome";
 import { HomeMap } from "@/components/home/HomeMap";
 import { HomeGuestPlans } from "@/components/plans/YourGuestPlans";
 import { publicPageMetadata } from "@/lib/public-metadata";
@@ -19,7 +18,6 @@ export default function HomePage() {
     <div className="home-document">
       <PublicJsonLd name={TITLE} description={DESCRIPTION} path="/" />
       <HomeMap />
-      <CrawlableHome />
       <HomeGuestPlans />
     </div>
   );

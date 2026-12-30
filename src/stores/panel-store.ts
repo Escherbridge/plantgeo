@@ -177,7 +177,7 @@ interface PanelState {
 export const usePanelStore = create<PanelState>()(
   devtools(
     (set) => ({
-      layerPanelOpen: false,
+      layerPanelOpen: true,
       expandedDetails: [...INITIALLY_EXPANDED_SECTIONS],
       pendingScrollSection: null,
 

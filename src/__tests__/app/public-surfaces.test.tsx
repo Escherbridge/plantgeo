@@ -63,34 +63,12 @@ describe("affiliate honeypot", () => {
   });
 });
 
-describe("sister-site ticker", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it("offers a pause control and clips the track", () => {
+describe("site footer", () => {
+  it("renders footer links without a moving sister-site ticker", () => {
     render(<SiteFooter pathname="/about" />);
-    const pause = screen.getByRole("button", { name: "Pause" });
-    expect(pause.getAttribute("aria-pressed")).toBe("false");
-    expect(document.querySelector(".sister-ticker-track")).toBeTruthy();
-    const track = pause.parentElement;
-    expect(track?.className).toContain("overflow-hidden");
-    fireEvent.click(pause);
-    expect(screen.getByRole("button", { name: "Play" }).getAttribute("aria-pressed")).toBe("true");
     expect(document.querySelector(".sister-ticker-track")).toBeNull();
-  });
-
-  it("starts paused when the reader prefers reduced motion", () => {
-    vi.stubGlobal(
-      "matchMedia",
-      (query: string) => ({
-        matches: query === "(prefers-reduced-motion: reduce)",
-        addEventListener: () => {},
-        removeEventListener: () => {},
-      }),
-    );
-    render(<SiteFooter pathname="/about" />);
-    expect(screen.getByRole("button", { name: "Play" }).getAttribute("aria-pressed")).toBe("true");
-    expect(document.querySelector(".sister-ticker-track")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Sister sites" })).toBeNull();
+    expect(screen.getByRole("navigation", { name: "Footer" })).toBeTruthy();
   });
 });

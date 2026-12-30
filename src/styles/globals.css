@@ -571,7 +571,7 @@ body {
    the viewport here: a descendant that only changes the footer height does not
    reach the calc already declared on :root. */
 .application-shell-with-footer {
-  --application-site-footer-height: 5.5rem;
+  --application-site-footer-height: 2.75rem;
   --application-viewport-below-top-bar: calc(
     100dvh - var(--application-top-bar-height) - var(--application-site-footer-height)
   );
