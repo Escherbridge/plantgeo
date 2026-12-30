@@ -9,7 +9,7 @@ import { AgentInteraction } from "@/components/map/AgentInteraction";
 import { InterventionProposalForm } from "@/components/panels/InterventionProposalForm";
 import { getStyle } from "@/lib/map/styles";
 import { useMap } from "@/lib/map/map-context";
-import { MAP_MAX_ZOOM } from "@/lib/map/camera-limits";
+import { clampCameraZoom, MAP_MAX_ZOOM } from "@/lib/map/camera-limits";
 import { LAYER_REGISTRY, type LayerToggleId } from "@/lib/map/layer-registry";
 import { useLayerToggle, useToggleLayer } from "@/lib/map/layer-toggle-context";
 import { hasInterventionDraftWork, useInterventionDraftStore } from "@/stores/intervention-draft-store";
@@ -98,7 +98,7 @@ export function AiInterventionWorkspace({
     const targetZoom = Math.min(Math.max(currentZoom, 10.5), 14);
     mainMap.flyTo({
       center: [lon, lat],
-      zoom: targetZoom,
+      zoom: clampCameraZoom(targetZoom),
       duration: 900,
       essential: true,
     });
