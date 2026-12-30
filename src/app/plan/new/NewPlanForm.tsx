@@ -9,9 +9,17 @@ import { rememberGuestPlan, type SavedGuestPlan } from "@/lib/plans/guest-plan-l
 import { trpc } from "@/lib/trpc/client";
 import { cn } from "@/lib/utils";
 
-export function NewPlanForm({ refCode }: { refCode?: string }) {
+export function NewPlanForm({
+  refCode,
+  siteFeatureId,
+  initialTitle,
+}: {
+  refCode?: string;
+  siteFeatureId?: string;
+  initialTitle?: string;
+}) {
   const router = useRouter();
-  const [title, setTitle] = useState("Site plan");
+  const [title, setTitle] = useState(initialTitle || "Site plan");
   const [notice, setNotice] = useState<string | null>(null);
   const [keptGuest, setKeptGuest] = useState<SavedGuestPlan | null>(null);
   const createPlan = trpc.plans.create.useMutation();
@@ -34,7 +42,11 @@ export function NewPlanForm({ refCode }: { refCode?: string }) {
         event.preventDefault();
         setNotice(null);
         void createPlan
-          .mutateAsync(refCode === undefined ? { title } : { title, refCode })
+          .mutateAsync({
+            title,
+            ...(refCode !== undefined ? { refCode } : {}),
+            ...(siteFeatureId ? { siteFeatureId } : {}),
+          })
           .then((created) => {
             if (created.guestToken) {
               const saved = { publicId: created.publicId, token: created.guestToken, title };

@@ -24,10 +24,16 @@ export const dynamic = "force-dynamic";
 export default async function NewPlanPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ref?: string | string[] }>;
+  searchParams: Promise<{
+    ref?: string | string[];
+    siteId?: string | string[];
+    siteName?: string | string[];
+  }>;
 }) {
   const query = await searchParams;
   const rawRef = Array.isArray(query.ref) ? query.ref[0] : query.ref;
+  const rawSiteId = Array.isArray(query.siteId) ? query.siteId[0] : query.siteId;
+  const rawSiteName = Array.isArray(query.siteName) ? query.siteName[0] : query.siteName;
   const invite = await resolvePlanInvite(db, rawRef);
 
   return (
@@ -41,7 +47,11 @@ export default async function NewPlanPage({
         {invite.refCode ? <RememberPlanRef refCode={invite.refCode} /> : null}
         {invite.dropStoredCode ? <DropPlanRef /> : null}
         <PlanInviteLine line={invite.line} />
-        <NewPlanForm refCode={invite.dropStoredCode ? "" : invite.refCode ?? undefined} />
+        <NewPlanForm
+          refCode={invite.dropStoredCode ? "" : invite.refCode ?? undefined}
+          siteFeatureId={rawSiteId}
+          initialTitle={rawSiteName ? `${rawSiteName} — Site plan` : undefined}
+        />
         <EditorialProse className="mt-comfortable">
           <p>
             If you are signed in, the plan is saved to your account. If you are not, the next page

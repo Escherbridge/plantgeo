@@ -14,6 +14,7 @@ import { clampCameraZoom } from "./camera-limits";
 export const MAP_FOCUS_LONGITUDE_PARAM = "focusLng";
 export const MAP_FOCUS_LATITUDE_PARAM = "focusLat";
 export const MAP_FOCUS_ZOOM_PARAM = "focusZoom";
+export const MAP_FOCUS_INTERVENTION_PARAM = "focusIntervention";
 
 /** Close enough to read a parcel boundary without outrunning the tile coverage. */
 export const DEFAULT_MAP_FOCUS_ZOOM = 13;
@@ -29,6 +30,7 @@ export type MapFocus = {
   longitude: number;
   latitude: number;
   zoom: number;
+  interventionId?: string;
 };
 
 function isFiniteWithin(value: number, min: number, max: number): boolean {
@@ -45,11 +47,12 @@ function parseParam(raw: string | null): number {
   return Number(raw);
 }
 
-/** Builds a map href focused on a point, or `null` when the point is unusable. */
+/** Builds a map href focused on a point (and optional intervention), or `null` when unusable. */
 export function buildMapFocusHref(
   longitude: number | null | undefined,
   latitude: number | null | undefined,
-  zoom: number = DEFAULT_MAP_FOCUS_ZOOM
+  zoom: number = DEFAULT_MAP_FOCUS_ZOOM,
+  interventionId?: string | null
 ): string | null {
   if (longitude == null || latitude == null) return null;
   if (!isFiniteWithin(longitude, -180, 180)) return null;
@@ -62,6 +65,11 @@ export function buildMapFocusHref(
       Number.isFinite(zoom) ? clampCameraZoom(zoom) : DEFAULT_MAP_FOCUS_ZOOM
     ),
   });
+
+  const trimmedId = interventionId?.trim();
+  if (trimmedId) {
+    params.set(MAP_FOCUS_INTERVENTION_PARAM, trimmedId);
+  }
 
   return `/?${params.toString()}`;
 }
@@ -79,6 +87,11 @@ export function readMapFocus(
   const zoom = Number.isFinite(parsedZoom)
     ? clampCameraZoom(parsedZoom)
     : DEFAULT_MAP_FOCUS_ZOOM;
+
+  const rawIntervention = params.get(MAP_FOCUS_INTERVENTION_PARAM)?.trim();
+  if (rawIntervention) {
+    return { longitude, latitude, zoom, interventionId: rawIntervention };
+  }
 
   return { longitude, latitude, zoom };
 }

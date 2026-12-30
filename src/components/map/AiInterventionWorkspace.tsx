@@ -250,7 +250,7 @@ export function AiInterventionWorkspace({
       // have run UNDER the dock, and this sits at z-30 against the dock's z-10, so the dock
       // would have been the one hidden. Below `sm` the workspace goes full-screen, which is the
       // same takeover the dock itself performs there.
-      className="absolute right-0 top-0 z-30 flex h-full w-[min(34rem,calc(100vw-19rem))] flex-col border-l border-[hsl(var(--border))] bg-[hsl(var(--card))] text-[hsl(var(--card-foreground))] shadow-xl max-sm:w-full"
+      className="absolute right-0 top-0 z-30 flex h-full w-[min(34rem,calc(100vw-19rem))] flex-col border-l border-[hsl(var(--border))] bg-[hsl(var(--card))] text-[hsl(var(--card-foreground))] shadow-xl max-sm:fixed max-sm:inset-0 max-sm:z-50 max-sm:h-dvh max-sm:w-full max-sm:border-l-0"
     >
       <header className="flex items-start justify-between gap-3 border-b border-[hsl(var(--border))] p-3">
         <div className="flex min-w-0 items-center gap-2">

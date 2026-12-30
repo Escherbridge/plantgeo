@@ -1,13 +1,13 @@
 import { randomBytes } from "crypto";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isPlanBbox } from "@/lib/plans/bbox";
 import { normalizeRefCode, readPlanRefCookie } from "@/lib/plans/ref-code";
 import { SAMPLE_PLAN_PUBLIC_ID } from "@/lib/plans/sample";
 import { readAevaniCatalog } from "@/lib/server/aevani/catalog";
 import { activeRefCode } from "@/lib/server/affiliate/review";
-import { sitePlanItems, sitePlans } from "@/lib/server/db/schema";
+import { features, sitePlanItems, sitePlans } from "@/lib/server/db/schema";
 import { checkRateLimit } from "@/lib/server/middleware/api-auth";
 import { canEditSitePlan, issueGuestPlanToken } from "@/lib/server/plans/access";
 import { ipRateLimitKey } from "@/lib/server/security/registration";
@@ -185,6 +185,7 @@ export const plansRouter = router({
       z.object({
         title: z.string().trim().min(1).max(200).optional(),
         refCode: z.string().trim().max(64).optional(),
+        siteFeatureId: z.string().uuid().optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -210,6 +211,37 @@ export const plansRouter = router({
         });
       }
 
+      let resolvedBbox = sample.bbox;
+      let resolvedSiteFeatureId: string | null = null;
+      if (input.siteFeatureId) {
+        const [siteRow] = await ctx.db
+          .select({
+            id: features.id,
+            lon: sql<number | null>`ST_X(ST_Centroid(${features.geom}))`,
+            lat: sql<number | null>`ST_Y(ST_Centroid(${features.geom}))`,
+          })
+          .from(features)
+          .where(eq(features.id, input.siteFeatureId))
+          .limit(1);
+        if (siteRow) {
+          resolvedSiteFeatureId = siteRow.id;
+          if (
+            siteRow.lon !== null &&
+            siteRow.lat !== null &&
+            Number.isFinite(siteRow.lon) &&
+            Number.isFinite(siteRow.lat)
+          ) {
+            const pad = 0.02;
+            resolvedBbox = {
+              west: Math.max(-180, siteRow.lon - pad),
+              south: Math.max(-90, siteRow.lat - pad),
+              east: Math.min(180, siteRow.lon + pad),
+              north: Math.min(90, siteRow.lat + pad),
+            };
+          }
+        }
+      }
+
       const issued = ownerUserId ? null : issueGuestPlanToken();
       const [created] = await ctx.db
         .insert(sitePlans)
@@ -217,8 +249,9 @@ export const plansRouter = router({
           publicId: `plan_${randomBytes(16).toString("base64url")}`,
           title: input.title ?? "Site plan",
           isSample: false,
-          bbox: sample.bbox,
+          bbox: resolvedBbox,
           viewport: sample.viewport,
+          siteFeatureId: resolvedSiteFeatureId,
           refCode,
           ownerUserId,
           guestTokenHash: issued?.tokenHash ?? null,

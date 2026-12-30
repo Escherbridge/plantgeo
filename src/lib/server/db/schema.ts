@@ -502,6 +502,7 @@ export const aiConversations = pgTable("ai_conversations", {
   geohash: varchar("geohash", { length: 24 }).notNull(),
   lat: doublePrecision("lat").notNull(),
   lon: doublePrecision("lon").notNull(),
+  siteFeatureId: uuid("site_feature_id").references(() => features.id, { onDelete: "set null" }),
   title: varchar("title", { length: 255 }).notNull().default("New Analysis"),
   messageCount: integer("message_count").default(0).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -693,6 +694,8 @@ export const sitePlans = pgTable(
     bbox: jsonb("bbox").$type<SitePlanBbox>().notNull(),
     viewport: jsonb("viewport").$type<Record<string, unknown>>(),
     geometry: jsonb("geometry").$type<Record<string, unknown>>(),
+    siteFeatureId: uuid("site_feature_id").references(() => features.id, { onDelete: "set null" }),
+    dossier: jsonb("dossier").$type<Record<string, unknown>>(),
     refCode: text("ref_code"),
     ownerUserId: uuid("owner_user_id").references(() => users.id),
     guestTokenHash: text("guest_token_hash"),
@@ -703,6 +706,7 @@ export const sitePlans = pgTable(
     unique("site_plans_public_id_unique").on(table.publicId),
     unique("site_plans_guest_token_hash_unique").on(table.guestTokenHash),
     index("site_plans_ref_code_idx").on(table.refCode),
+    index("site_plans_site_feature_idx").on(table.siteFeatureId),
     uniqueIndex("site_plans_one_sample")
       .on(sql`(true)`)
       .where(sql`${table.isSample} = true`),

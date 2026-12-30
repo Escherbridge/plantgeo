@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   contributorProcedure,
@@ -10,7 +10,16 @@ import {
   type Context,
 } from "@/lib/server/trpc/init";
 import type { InterventionDetailRecord } from "@/lib/map/intervention-detail";
-import { features, layers, teamMembers } from "@/lib/server/db/schema";
+import {
+  aiConversations,
+  aiMessages,
+  features,
+  layers,
+  sitePlans,
+  teamMembers,
+  users,
+} from "@/lib/server/db/schema";
+import { parseSiteDossier, SiteDossierSchema } from "@/lib/site-dossier";
 import { isTeamEditorRole } from "@/lib/server/security/access-control";
 import {
   AIR_INTERVENTION_TYPES,
@@ -879,5 +888,231 @@ export const interventionsRouter = router({
         code: "CONFLICT",
         message: "This intervention is no longer at the stage you saw. Your change was not applied.",
       });
+    }),
+
+  /**
+   * Full Site-as-a-Post view: site geometry & metadata, rich multi-intervention dossier,
+   * attached AI analysis sessions (turns attributed to users), and attached site plans.
+   * Published sites are public; pending_review sites require a signed-in session.
+   */
+  getSitePost: publicProcedure
+    .input(z.object({ id: z.string().uuid() }))
+    .query(async ({ ctx, input }) => {
+      const layerId = await resolveInterventionsLayerId(ctx);
+      const [row] = await ctx.db
+        .select({
+          id: features.id,
+          status: features.status,
+          reviewNote: features.reviewNote,
+          properties: features.properties,
+          createdAt: features.createdAt,
+          updatedAt: features.updatedAt,
+          geojson: sql<string | null>`ST_AsGeoJSON(${features.geom})`,
+          longitude: sql<number | null>`ST_X(ST_Centroid(${features.geom}))`,
+          latitude: sql<number | null>`ST_Y(ST_Centroid(${features.geom}))`,
+        })
+        .from(features)
+        .where(and(eq(features.id, input.id), eq(features.layerId, layerId)))
+        .limit(1);
+
+      if (!row) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Site not found" });
+      }
+
+      const viewerUserId = ctx.session?.user?.id ?? null;
+      const viewerRole = (ctx.session?.user as { platformRole?: string } | undefined)?.platformRole;
+      const props = (row.properties ?? {}) as Record<string, unknown>;
+      const submittedByUserId =
+        typeof props.submittedByUserId === "string" ? props.submittedByUserId : null;
+
+      if (row.status !== PUBLISHED_STATUS && !viewerUserId) {
+        throw new TRPCError({
+          code: "UNAUTHORIZED",
+          message: "Sign in to view a site awaiting review",
+        });
+      }
+
+      // Resolve submitter display name
+      let submitterName: string | null = null;
+      if (submittedByUserId) {
+        const [u] = await ctx.db
+          .select({ name: users.name })
+          .from(users)
+          .where(eq(users.id, submittedByUserId))
+          .limit(1);
+        submitterName = u?.name ?? null;
+      }
+
+      // Attached AI analysis sessions + turns (treated as user-attributed research threads)
+      const attachedConvs = await ctx.db
+        .select({
+          id: aiConversations.id,
+          userId: aiConversations.userId,
+          title: aiConversations.title,
+          lat: aiConversations.lat,
+          lon: aiConversations.lon,
+          createdAt: aiConversations.createdAt,
+          updatedAt: aiConversations.updatedAt,
+          authorName: users.name,
+        })
+        .from(aiConversations)
+        .leftJoin(users, eq(aiConversations.userId, users.id))
+        .where(eq(aiConversations.siteFeatureId, row.id))
+        .orderBy(desc(aiConversations.updatedAt))
+        .limit(20);
+
+      const convIds = attachedConvs.map((c) => c.id);
+      const rawMessages =
+        convIds.length > 0
+          ? await ctx.db
+              .select({
+                id: aiMessages.id,
+                conversationId: aiMessages.conversationId,
+                role: aiMessages.role,
+                content: aiMessages.content,
+                structuredResponse: aiMessages.structuredResponse,
+                createdAt: aiMessages.createdAt,
+              })
+              .from(aiMessages)
+              .where(inArray(aiMessages.conversationId, convIds))
+              .orderBy(asc(aiMessages.createdAt))
+          : [];
+
+      const messagesByConv = new Map<string, typeof rawMessages>();
+      for (const m of rawMessages) {
+        const list = messagesByConv.get(m.conversationId) ?? [];
+        list.push(m);
+        messagesByConv.set(m.conversationId, list);
+      }
+
+      const aiSessions = attachedConvs.map((c) => ({
+        id: c.id,
+        title: c.title,
+        authorName: c.authorName ?? "PlantGeo member",
+        userId: c.userId,
+        lat: c.lat,
+        lon: c.lon,
+        createdAt: c.createdAt.toISOString(),
+        turns: (messagesByConv.get(c.id) ?? []).map((m) => ({
+          id: m.id,
+          role: m.role as "user" | "assistant",
+          content: m.content,
+          structuredResponse: m.structuredResponse ?? null,
+          createdAt: m.createdAt.toISOString(),
+        })),
+      }));
+
+      // Attached site plans (browsable by poster & reviewers)
+      const attachedPlans = await ctx.db
+        .select({
+          publicId: sitePlans.publicId,
+          title: sitePlans.title,
+          description: sitePlans.description,
+          updatedAt: sitePlans.updatedAt,
+          ownerName: users.name,
+        })
+        .from(sitePlans)
+        .leftJoin(users, eq(sitePlans.ownerUserId, users.id))
+        .where(eq(sitePlans.siteFeatureId, row.id))
+        .orderBy(desc(sitePlans.updatedAt))
+        .limit(20);
+
+      const canEditDossier =
+        Boolean(viewerUserId) &&
+        (viewerUserId === submittedByUserId ||
+          viewerRole === "admin" ||
+          viewerRole === "expert");
+
+      return {
+        id: row.id,
+        name: typeof props.name === "string" ? props.name : "Untitled site",
+        description: typeof props.description === "string" ? props.description : null,
+        type: typeof props.type === "string" ? props.type : null,
+        kind: props.kind === "strategy_request" ? "strategy_request" : "intervention",
+        status: row.status ?? PUBLISHED_STATUS,
+        reviewNote: row.reviewNote,
+        lifecycleStage:
+          typeof props.lifecycleStage === "string" ? props.lifecycleStage : "proposed",
+        createdAt: row.createdAt?.toISOString() ?? null,
+        updatedAt: row.updatedAt?.toISOString() ?? null,
+        longitude: row.longitude,
+        latitude: row.latitude,
+        geojson: row.geojson,
+        submittedByUserId,
+        submitterName,
+        dataDetails: readDataInterventionDetails(props.dataDetails),
+        dataOrigin: typeof props.dataOrigin === "string" ? props.dataOrigin : null,
+        dossier: parseSiteDossier(props.dossier),
+        canEditDossier,
+        aiSessions,
+        sitePlans: attachedPlans.map((p) => ({
+          publicId: p.publicId,
+          title: p.title,
+          description: p.description,
+          ownerName: p.ownerName ?? "Guest planner",
+          updatedAt: p.updatedAt.toISOString(),
+        })),
+      };
+    }),
+
+  /** Attach a user's AI conversation session to a site post so its turns appear as research comments. */
+  attachConversationToSite: protectedProcedure
+    .input(
+      z.object({
+        conversationId: z.string().uuid(),
+        siteFeatureId: z.string().uuid(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const userId = ctx.session.user.id;
+      const [updated] = await ctx.db
+        .update(aiConversations)
+        .set({ siteFeatureId: input.siteFeatureId, updatedAt: new Date() })
+        .where(and(eq(aiConversations.id, input.conversationId), eq(aiConversations.userId, userId)))
+        .returning({ id: aiConversations.id, siteFeatureId: aiConversations.siteFeatureId });
+      if (!updated) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Conversation not found" });
+      }
+      return updated;
+    }),
+
+  /** Update a site's rich multi-intervention dossier (poster or expert/admin). */
+  updateSiteDossier: protectedProcedure
+    .input(
+      z.object({
+        siteFeatureId: z.string().uuid(),
+        dossier: SiteDossierSchema,
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const layerId = await resolveInterventionsLayerId(ctx);
+      const [existing] = await ctx.db
+        .select({ id: features.id, properties: features.properties })
+        .from(features)
+        .where(and(eq(features.id, input.siteFeatureId), eq(features.layerId, layerId)))
+        .limit(1);
+      if (!existing) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Site not found" });
+      }
+
+      const props = (existing.properties ?? {}) as Record<string, unknown>;
+      const submittedByUserId =
+        typeof props.submittedByUserId === "string" ? props.submittedByUserId : null;
+      const viewerRole = (ctx.session.user as { platformRole?: string } | undefined)?.platformRole;
+      const allowed =
+        ctx.session.user.id === submittedByUserId ||
+        viewerRole === "admin" ||
+        viewerRole === "expert";
+      if (!allowed) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Not permitted to edit this site dossier" });
+      }
+
+      const nextProps = { ...props, dossier: input.dossier };
+      await ctx.db
+        .update(features)
+        .set({ properties: nextProps, updatedAt: new Date() })
+        .where(eq(features.id, existing.id));
+
+      return { id: existing.id, dossier: input.dossier };
     }),
 });

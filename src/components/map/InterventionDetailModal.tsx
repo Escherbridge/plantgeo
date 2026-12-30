@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, type ReactNode } from "react";
 import { trpc } from "@/lib/trpc/client";
 import { InterventionCommentThread } from "@/components/intervention/InterventionCommentThread";
@@ -57,7 +58,16 @@ export function InterventionDetailModal({ children }: { children?: ReactNode }) 
   // half-typed comment intact.
   const social = (
     <div className="mt-3 space-y-3 border-t border-[hsl(var(--border))] pt-3">
-      <InterventionLikeButton featureId={featureId} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <InterventionLikeButton featureId={featureId} />
+        <Link
+          href={`/sites/${featureId}`}
+          onClick={close}
+          className="inline-flex min-h-9 items-center rounded border border-[hsl(var(--primary))] px-2.5 py-1 text-xs font-medium text-[hsl(var(--primary))] transition-colors hover:bg-[hsl(var(--primary))] hover:text-[hsl(var(--primary-foreground))]"
+        >
+          Open full site post →
+        </Link>
+      </div>
       <InterventionCommentThread featureId={featureId} />
       {children}
     </div>

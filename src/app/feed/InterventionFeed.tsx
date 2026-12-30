@@ -84,7 +84,7 @@ function SignedOutGate() {
 function ProposalRow({ proposal }: { proposal: ProposedIntervention }) {
   const submitted = formatDate(proposal.createdAt);
   const name = proposal.name ?? "Untitled proposal";
-  const mapHref = buildMapFocusHref(proposal.longitude, proposal.latitude);
+  const mapHref = buildMapFocusHref(proposal.longitude, proposal.latitude, undefined, proposal.id);
   // Reuse over reinvention (FR-4): the comment affordance opens the Phase 3
   // detail modal through its own store, so `/feed` and the map read and write
   // one comment thread component and cannot drift apart.
@@ -126,7 +126,14 @@ function ProposalRow({ proposal }: { proposal: ProposedIntervention }) {
         <EditorialTag>{typeLabel(proposal.type)}</EditorialTag>
       </div>
 
-      <div className="col-span-2 mt-snug flex items-start justify-end md:col-span-3 md:mt-0">
+      <div className="col-span-2 mt-snug flex flex-wrap items-start justify-end gap-2 md:col-span-3 md:mt-0">
+        <EditorialActionLink
+          href={`/sites/${proposal.id}`}
+          tone="solid"
+          aria-label={`Open site post for ${name}`}
+        >
+          Site post
+        </EditorialActionLink>
         {mapHref ? (
           // The accessible name carries the proposal, so the link still makes
           // sense when it is read out of context in a list of links.
