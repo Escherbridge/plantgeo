@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import type { InterventionCategory, InterventionType } from '@/lib/environmental/intervention';
 import type { InterventionGeometry } from '@/lib/geo/intervention-geometry-schema';
+import type { DerivedGeometryProvenance } from '@/lib/geo/site-geometry-derivation-contract';
 import type { DataInterventionDetails } from '@/lib/environmental/data-intervention';
 
 interface InterventionDraftState {
@@ -13,6 +14,8 @@ interface InterventionDraftState {
   publicationConsent: boolean;
   geometry: InterventionGeometry | null;
   geometryError: string | null;
+  derivedProvenance: DerivedGeometryProvenance | null;
+  injectedGeometryRevision: number;
   lat: number | null;
   lon: number | null;
 
@@ -24,6 +27,14 @@ interface InterventionDraftState {
   setPublicationConsent: (publicationConsent: boolean) => void;
   setGeometry: (geometry: InterventionGeometry | null) => void;
   setGeometryError: (geometryError: string | null) => void;
+  injectDerivedGeometry: (
+    geometry: InterventionGeometry,
+    provenance: DerivedGeometryProvenance,
+    options?: {
+      category?: InterventionCategory;
+      interventionType?: InterventionType;
+    }
+  ) => void;
   /** Sets the seeded lat/lon for a genuinely new location and resets the rest of the draft. */
   seedLocation: (lat: number, lon: number) => void;
   /** Explicit-only reset. Never called implicitly on mount. */
@@ -39,6 +50,7 @@ const draftDefaults = {
   publicationConsent: false,
   geometry: null as InterventionGeometry | null,
   geometryError: null as string | null,
+  derivedProvenance: null as DerivedGeometryProvenance | null,
 };
 
 /** Whether a draft contains work beyond its initial location. */
@@ -54,6 +66,7 @@ export const useInterventionDraftStore = create<InterventionDraftState>()(
   devtools(
     (set) => ({
       ...draftDefaults,
+      injectedGeometryRevision: 0,
       lat: null,
       lon: null,
 
@@ -63,8 +76,29 @@ export const useInterventionDraftStore = create<InterventionDraftState>()(
       setDescription: (description) => set({ description }),
       setDataDetails: (dataDetails) => set({ dataDetails }),
       setPublicationConsent: (publicationConsent) => set({ publicationConsent }),
-      setGeometry: (geometry) => set({ geometry, geometryError: null }),
+      setGeometry: (geometry) =>
+        set((state) => ({
+          geometry,
+          geometryError: null,
+          derivedProvenance:
+            geometry === null
+              ? null
+              : state.derivedProvenance
+                ? { ...state.derivedProvenance, userRefined: true }
+                : null,
+        })),
       setGeometryError: (geometryError) => set({ geometryError }),
+      injectDerivedGeometry: (geometry, provenance, options) =>
+        set((state) => ({
+          geometry,
+          geometryError: null,
+          derivedProvenance: { ...provenance, userRefined: false },
+          injectedGeometryRevision: state.injectedGeometryRevision + 1,
+          ...(options?.category ? { category: options.category } : {}),
+          ...(options?.interventionType
+            ? { interventionType: options.interventionType }
+            : {}),
+        })),
       seedLocation: (lat, lon) => set({ ...draftDefaults, lat, lon }),
       clearDraft: () => set({ ...draftDefaults, lat: null, lon: null }),
     }),

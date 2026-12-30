@@ -321,7 +321,10 @@ export function AiInterventionWorkspace({
           className="h-full"
         >
           {isAnalysisOpen ? (
-            <RegionalIntelligencePanel embedded />
+            <RegionalIntelligencePanel
+              embedded
+              onOpenInterventionProposal={() => setMode("intervention")}
+            />
           ) : (
             <WorkspaceAnalysisEntry
               key={`${draftLon ?? lon},${draftLat ?? lat}`}

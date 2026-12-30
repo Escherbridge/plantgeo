@@ -41,6 +41,14 @@ import {
   InterventionGeometrySchema,
   MAX_INTERVENTION_GEOMETRY_POSITIONS,
 } from "@/lib/server/services/intervention-geometry";
+import {
+  DerivationModeSchema,
+  DerivedGeometryProvenanceSchema,
+} from "@/lib/geo/site-geometry-derivation-contract";
+import {
+  deriveSiteGeometry,
+  GeometryDerivationRefusalError,
+} from "@/lib/server/services/site-geometry-derivation";
 
 /**
  * User-authored intervention recommendations.
@@ -354,6 +362,50 @@ async function resolveInterventionsLayerId(ctx: Context): Promise<string> {
 
 export const interventionsRouter = router({
   /**
+   * Derive a normalized single-ring 2D Polygon (<= 256 vertices, strictly under
+   * the category area cap) from governed geospatial layers or a configured CV
+   * segmentation provider.
+   */
+  deriveGeometry: contributorProcedure
+    .input(
+      z
+        .object({
+          lat: z.number().finite().min(-90).max(90),
+          lon: z.number().finite().min(-180).max(180),
+          mode: DerivationModeSchema,
+          category: InterventionCategorySchema.default("land"),
+          interventionType: InterventionTypeSchema.optional(),
+          radiusMeters: z.number().finite().min(50).max(15_000).optional(),
+          date: z
+            .string()
+            .regex(/^\d{4}-\d{2}-\d{2}$/)
+            .optional(),
+        })
+        .strict()
+    )
+    .mutation(async ({ input }) => {
+      try {
+        return await deriveSiteGeometry(input);
+      } catch (error) {
+        if (error instanceof GeometryDerivationRefusalError) {
+          const code =
+            error.reason === "cv_provider_not_configured"
+              ? "PRECONDITION_FAILED"
+              : error.reason === "no_covering_feature"
+                ? "NOT_FOUND"
+                : error.reason === "invalid_parameters"
+                  ? "BAD_REQUEST"
+                  : "SERVICE_UNAVAILABLE";
+          throw new TRPCError({ code, message: error.message });
+        }
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Site geometry derivation failed unexpectedly",
+        });
+      }
+    }),
+
+  /**
    * Record one signed-in contributor's intervention recommendation as a feature
    * held for expert review.
    */
@@ -373,6 +425,7 @@ export const interventionsRouter = router({
           // Reuses the validator the machine-ingress route already relies on,
           // under an interactive vertex ceiling.
           geometry: BoundedInterventionGeometrySchema,
+          geometryProvenance: DerivedGeometryProvenanceSchema.optional(),
           teamId: z.string().uuid().optional(),
           publicationConsent: z.literal(true),
         })
@@ -430,6 +483,9 @@ export const interventionsRouter = router({
             dataOrigin: "community",
             description: input.description ?? null,
             geometry: input.geometry,
+            ...(input.geometryProvenance
+              ? { geometryProvenance: input.geometryProvenance }
+              : {}),
             submittedByUserId: userId,
             submittedByTeamId: input.teamId ?? null,
             // Persisted, not merely validated: `listProposed` filters on a

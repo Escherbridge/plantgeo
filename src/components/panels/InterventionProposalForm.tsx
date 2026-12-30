@@ -16,6 +16,7 @@ import {
 import type { InterventionGeometry } from "@/lib/geo/intervention-geometry-schema";
 import { useInterventionDraftStore } from "@/stores/intervention-draft-store";
 import { DataInterventionFields } from "@/components/intervention/DataInterventionFields";
+import { DeriveSiteGeometryBar } from "@/components/panels/DeriveSiteGeometryBar";
 import { isDataInterventionType, validateDataInterventionDetails } from "@/lib/environmental/data-intervention";
 import { NO_IOS_FOCUS_ZOOM, TOUCH_TARGET } from "@/components/ui/touch-target";
 
@@ -77,6 +78,10 @@ export function InterventionProposalForm({
   const publicationConsent = useInterventionDraftStore((state) => state.publicationConsent);
   const geometry = useInterventionDraftStore((state) => state.geometry);
   const geometryError = useInterventionDraftStore((state) => state.geometryError);
+  const derivedProvenance = useInterventionDraftStore((state) => state.derivedProvenance);
+  const injectedGeometryRevision = useInterventionDraftStore(
+    (state) => state.injectedGeometryRevision
+  );
   const setCategory = useInterventionDraftStore((state) => state.setCategory);
   const setInterventionType = useInterventionDraftStore((state) => state.setInterventionType);
   const setName = useInterventionDraftStore((state) => state.setName);
@@ -87,7 +92,18 @@ export function InterventionProposalForm({
   );
   const setGeometry = useInterventionDraftStore((state) => state.setGeometry);
   const setGeometryError = useInterventionDraftStore((state) => state.setGeometryError);
+  const injectDerivedGeometry = useInterventionDraftStore(
+    (state) => state.injectDerivedGeometry
+  );
   const clearDraft = useInterventionDraftStore((state) => state.clearDraft);
+
+  const injectedGeometry = useMemo(
+    () =>
+      geometry && injectedGeometryRevision > 0
+        ? { geometry, revision: injectedGeometryRevision }
+        : null,
+    [geometry, injectedGeometryRevision]
+  );
 
   /** Submission-time complaints only. Not draft state: there is nothing here worth persisting. */
   const [error, setError] = useState<string | null>(null);
@@ -155,6 +171,7 @@ export function InterventionProposalForm({
       description: description.trim() || undefined,
       dataDetails: isDataInterventionType(interventionType) ? submittedDataDetails : undefined,
       geometry,
+      ...(derivedProvenance ? { geometryProvenance: derivedProvenance } : {}),
       teamId,
       publicationConsent: true,
     });
@@ -219,10 +236,20 @@ export function InterventionProposalForm({
           <DataInterventionFields type={interventionType} value={dataDetails} onChange={setDataDetails} />
         )}
 
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-2">
           <span className="text-sm font-medium text-[hsl(var(--foreground))]">
             Draw Site Geometry <span className="text-red-500">*</span>
           </span>
+          <DeriveSiteGeometryBar
+            lat={lat}
+            lon={lon}
+            category={category}
+            interventionType={interventionType}
+            provenance={derivedProvenance}
+            onDerived={(derived) =>
+              injectDerivedGeometry(derived.geometry, derived.provenance)
+            }
+          />
           {/* The shell's map paints here. This node must stay in the tree for the whole
               workspace session -- removing it removes the canvas the live instance renders into. */}
           <div
@@ -234,6 +261,7 @@ export function InterventionProposalForm({
             <InterventionDrawControl
               map={map}
               initialGeometry={geometry}
+              injectedGeometry={injectedGeometry}
               onGeometryChange={handleGeometryChange}
               onRestoreError={setGeometryError}
             />

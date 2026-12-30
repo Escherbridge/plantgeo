@@ -5,8 +5,20 @@ import Link from 'next/link';
 import { MessageFeedback } from './MessageFeedback';
 import { X, MapPin, Send, Loader2 } from 'lucide-react';
 import { useRegionalIntelligenceStore, type ChatMessage } from '@/stores/regional-intelligence-store';
+import { useInterventionDraftStore } from '@/stores/intervention-draft-store';
 import { useRegionalIntelligence } from '@/hooks/useRegionalIntelligence';
 import { AI_GENERATED_LABEL } from '@/lib/regional-intelligence';
+import {
+  AIR_INTERVENTION_TYPES,
+  type InterventionCategory,
+  type InterventionType,
+} from '@/lib/environmental/intervention';
+import { isDataInterventionType } from '@/lib/environmental/data-intervention';
+import { INTERVENTION_TYPE_LABELS } from '@/lib/environmental/intervention-form';
+import {
+  DERIVATION_MODE_LABELS,
+  type DerivedSiteGeometry,
+} from '@/lib/geo/site-geometry-derivation-contract';
 import { buildSourcesView } from '@/lib/regional-evidence-presentation';
 import { RegionalIntelligenceReport, SourcesDisclosure } from './RegionalIntelligenceReport';
 import { ReportErrorBoundary } from './ReportErrorBoundary';
@@ -16,7 +28,86 @@ import { TOUCH_TARGET, NO_IOS_FOCUS_ZOOM } from '@/components/ui/touch-target';
 export { RegionalIntelligenceReport } from './RegionalIntelligenceReport';
 export { reportToMarkdown } from '@/lib/regional-evidence-presentation';
 
-function MessageBubble({ message, conversationId }: { message: ChatMessage; conversationId: string | null }) {
+function categoryForInterventionType(type: InterventionType): InterventionCategory {
+  if (isDataInterventionType(type)) return 'data';
+  return AIR_INTERVENTION_TYPES.includes(type) ? 'air' : 'land';
+}
+
+function AgentGeometryHandoffCard({
+  suggestedGeometry,
+  suggestedInterventionType,
+  onOpenInterventionProposal,
+}: {
+  suggestedGeometry: DerivedSiteGeometry;
+  suggestedInterventionType?: InterventionType;
+  onOpenInterventionProposal?: () => void;
+}) {
+  const [applied, setApplied] = useState(false);
+  const { provenance } = suggestedGeometry;
+
+  function handleApply() {
+    useInterventionDraftStore
+      .getState()
+      .injectDerivedGeometry(
+        suggestedGeometry.geometry,
+        provenance,
+        suggestedInterventionType
+          ? {
+              category: categoryForInterventionType(suggestedInterventionType),
+              interventionType: suggestedInterventionType,
+            }
+          : undefined
+      );
+    setApplied(true);
+    onOpenInterventionProposal?.();
+  }
+
+  return (
+    <div
+      data-testid="agent-geometry-handoff"
+      className="mt-3 rounded-lg border border-emerald-500/30 bg-[hsl(var(--card))] p-3 text-xs text-[hsl(var(--foreground))]"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="font-medium text-[hsl(var(--foreground))]">
+            Data-derived site boundary · {DERIVATION_MODE_LABELS[provenance.mode]}
+          </p>
+          <p className="mt-0.5 text-[11px] text-[hsl(var(--muted-foreground))]">
+            {provenance.featureLabel ? `${provenance.featureLabel} · ` : ''}
+            {provenance.source}
+            {` · ${provenance.derivedAreaAcres.toFixed(1)} ac`}
+            {provenance.clippedToAreaCap ? ' · clipped to area cap' : ''}
+            {suggestedInterventionType
+              ? ` · ${INTERVENTION_TYPE_LABELS[suggestedInterventionType]}`
+              : ''}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleApply}
+          className={`inline-flex items-center justify-center rounded-md border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-medium text-emerald-200 transition-colors hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] ${TOUCH_TARGET}`}
+        >
+          Apply agent geometry to proposal
+        </button>
+      </div>
+      {applied && (
+        <p className="mt-1.5 text-[11px] text-emerald-300">
+          Applied to proposal draft. Review and refine vertices before submitting.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function MessageBubble({
+  message,
+  conversationId,
+  onOpenInterventionProposal,
+}: {
+  message: ChatMessage;
+  conversationId: string | null;
+  onOpenInterventionProposal?: () => void;
+}) {
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
@@ -29,6 +120,13 @@ function MessageBubble({ message, conversationId }: { message: ChatMessage; conv
 
   if (message.parsedResponse) return <div className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted)/0.35)] p-3.5">
     <RegionalIntelligenceReport response={message.parsedResponse} />
+    {message.parsedResponse.suggestedGeometry && (
+      <AgentGeometryHandoffCard
+        suggestedGeometry={message.parsedResponse.suggestedGeometry}
+        suggestedInterventionType={message.parsedResponse.suggestedInterventionType}
+        onOpenInterventionProposal={onOpenInterventionProposal}
+      />
+    )}
     {conversationId && message.savedMessageId && <MessageFeedback conversationId={conversationId} messageId={message.savedMessageId} />}
   </div>;
 
@@ -58,6 +156,8 @@ export interface RegionalIntelligencePanelProps {
    * workspace is showing.
    */
   embedded?: boolean;
+  /** Switches the enclosing workspace to the intervention proposal pane after applying geometry. */
+  onOpenInterventionProposal?: () => void;
 }
 
 /** Stands in for the whole panel when it throws, so the map and its close control survive. */
@@ -84,15 +184,25 @@ function PanelFailure({ embedded, onRetry }: { embedded: boolean; onRetry: () =>
 
 export default function RegionalIntelligencePanel({
   embedded = false,
+  onOpenInterventionProposal,
 }: RegionalIntelligencePanelProps = {}) {
   return (
     <ReportErrorBoundary fallback={(reset) => <PanelFailure embedded={embedded} onRetry={reset} />}>
-      <RegionalIntelligencePanelBody embedded={embedded} />
+      <RegionalIntelligencePanelBody
+        embedded={embedded}
+        onOpenInterventionProposal={onOpenInterventionProposal}
+      />
     </ReportErrorBoundary>
   );
 }
 
-function RegionalIntelligencePanelBody({ embedded }: { embedded: boolean }) {
+function RegionalIntelligencePanelBody({
+  embedded,
+  onOpenInterventionProposal,
+}: {
+  embedded: boolean;
+  onOpenInterventionProposal?: () => void;
+}) {
   const isOpen = useRegionalIntelligenceStore((state) => state.isOpen);
   const isVisible = useRegionalIntelligenceStore((state) => state.isVisible);
   const selectedLocation = useRegionalIntelligenceStore((state) => state.selectedLocation);
@@ -242,7 +352,12 @@ function RegionalIntelligencePanelBody({ embedded }: { embedded: boolean }) {
           </div>
         )}
         {messages.map((message) => (
-          <MessageBubble key={message.id} message={message} conversationId={conversationId} />
+          <MessageBubble
+            key={message.id}
+            message={message}
+            conversationId={conversationId}
+            onOpenInterventionProposal={onOpenInterventionProposal}
+          />
         ))}
         {toolActivity && isLoading && (
           <p className="flex items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]">

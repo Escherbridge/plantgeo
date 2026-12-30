@@ -22,6 +22,7 @@ import {
   isWindowedLayerId,
 } from '@/lib/regional-analysis-selection';
 import { SAVED_DEFAULT_QUESTION } from '@/lib/server/services/regional-analysis-workflow';
+import { deriveRecommendedSiteGeometry } from '@/lib/server/services/site-geometry-derivation';
 export { remediationReportSchema } from '@/lib/server/services/remediation-report';
 import {
   REGIONAL_INTELLIGENCE_INACTIVE_MESSAGE,
@@ -334,12 +335,31 @@ export async function POST(request: NextRequest) {
             return;
           }
 
+          let suggested: Awaited<ReturnType<typeof deriveRecommendedSiteGeometry>> = {};
+          try {
+            suggested = await deriveRecommendedSiteGeometry({
+              lat,
+              lon,
+              strategies: parsed.data.remediation.map((item) => item.strategy),
+              timeoutMs: 2_500,
+              signal: abortController.signal,
+            });
+          } catch (error) {
+            console.error('[AI] post-synthesis geometry derivation failed', error);
+          }
+
           const answer = {
             aiGenerated: true as const,
             ...parsed.data,
             webSources,
             dataFreshness,
             ...(analysisEvidence ? { analysisEvidence } : {}),
+            ...(suggested.suggestedGeometry
+              ? { suggestedGeometry: suggested.suggestedGeometry }
+              : {}),
+            ...(suggested.suggestedInterventionType
+              ? { suggestedInterventionType: suggested.suggestedInterventionType }
+              : {}),
           };
 
           try {

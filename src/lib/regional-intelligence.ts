@@ -1,3 +1,6 @@
+import type { InterventionType } from '@/lib/environmental/intervention';
+import type { DerivedSiteGeometry } from '@/lib/geo/site-geometry-derivation-contract';
+
 export interface ConversationTurn {
   role: "user" | "assistant";
   content: string;
@@ -324,4 +327,6 @@ export interface RegionalIntelligenceResponse {
   webSources: WebSourceCitation[];
   dataFreshness: Record<string, string>;
   analysisEvidence?: RegionalAnalysisEvidence;
+  suggestedGeometry?: DerivedSiteGeometry;
+  suggestedInterventionType?: InterventionType;
 }
