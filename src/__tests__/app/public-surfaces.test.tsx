@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AffiliateApplicationForm } from "@/app/affiliate/AffiliateApplicationForm";
 import { FeedIntro } from "@/app/feed/FeedIntro";
